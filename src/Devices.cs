@@ -261,7 +261,15 @@ namespace IcueAuraBridge
 
         readonly IntPtr gpu;
         readonly ushort directReg;
-        bool blockWrites = true;
+
+        // Write strategy, fastest first. All LEDs in one SMBus block (max 32 bytes, so up to
+        // 10 LEDs per block) needs 2 I2C transactions per frame instead of 2 per LED. If a
+        // controller rejects that, fall back to one block per LED, then to single bytes.
+        // A strategy is only dropped when the slower one then works, so a transient bus
+        // error (e.g. right after resume) doesn't downgrade the card for the whole session.
+        const int MaxBlockLeds = 10;
+        enum WriteMode { AllLeds, PerLed, Bytes }
+        WriteMode mode = WriteMode.AllLeds;
 
         EneGpu(NvGpu g, string version, int leds)
         {
@@ -347,21 +355,67 @@ namespace IcueAuraBridge
 
         public override void Write(uint[] colors)
         {
-            for (int i = 0; i < colors.Length; i++)
+            if (TryWrite(colors, mode))
+                return;
+            // Try the slower strategies; switch only to one that actually works.
+            for (var next = mode + 1; next <= WriteMode.Bytes; next++)
             {
-                uint c = colors[i];
-                var rbg = new[] { (byte)c, (byte)(c >> 16), (byte)(c >> 8) };   // R, B, G
-                ushort reg = (ushort)(directReg + 3 * i);
-                if (blockWrites)
-                {
-                    if (Select(gpu, reg) && NvApiI2c.WriteBlockData(gpu, EneAddress, 0x03, rbg))
-                        continue;
-                    blockWrites = false;
-                    Log.Write("ENE block write not supported, falling back to byte writes");
-                }
-                for (int b = 0; b < 3; b++)
-                    WriteRegister((ushort)(reg + b), rbg[b]);
+                if (!TryWrite(colors, next))
+                    continue;
+                Log.Write("ENE write mode " + mode + " failed but " + next + " works, using " + next + " from now on");
+                mode = next;
+                return;
             }
+            throw new System.IO.IOException("I2C write to ENE controller failed");
+        }
+
+        bool TryWrite(uint[] colors, WriteMode m)
+        {
+            try
+            {
+                if (m == WriteMode.Bytes)
+                {
+                    WriteBytes(colors);
+                    return true;
+                }
+                return WriteBlocks(colors, m == WriteMode.AllLeds ? MaxBlockLeds : 1);
+            }
+            catch (System.IO.IOException)
+            {
+                return false;
+            }
+        }
+
+        static byte[] Rbg(uint[] colors, int first, int count)
+        {
+            var buf = new byte[3 * count];
+            for (int i = 0; i < count; i++)
+            {
+                uint c = colors[first + i];
+                buf[3 * i] = (byte)c;               // R
+                buf[3 * i + 1] = (byte)(c >> 16);   // B
+                buf[3 * i + 2] = (byte)(c >> 8);    // G
+            }
+            return buf;
+        }
+
+        bool WriteBlocks(uint[] colors, int ledsPerBlock)
+        {
+            for (int first = 0; first < colors.Length; first += ledsPerBlock)
+            {
+                int count = Math.Min(ledsPerBlock, colors.Length - first);
+                if (!Select(gpu, (ushort)(directReg + 3 * first)) ||
+                    !NvApiI2c.WriteBlockData(gpu, EneAddress, 0x03, Rbg(colors, first, count)))
+                    return false;
+            }
+            return true;
+        }
+
+        void WriteBytes(uint[] colors)
+        {
+            var rbg = Rbg(colors, 0, colors.Length);
+            for (int i = 0; i < rbg.Length; i++)
+                WriteRegister((ushort)(directReg + i), rbg[i]);
         }
     }
 }

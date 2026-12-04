@@ -19,7 +19,7 @@ if ($Package) {
     Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
     New-Item -ItemType Directory -Force "$stage\bin" | Out-Null
     Copy-Item "$out\IcueAuraBridge.dll" "$stage\bin\"
-    Copy-Item (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'LICENSE') $stage
+    Copy-Item (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'README.de.md'), (Join-Path $PSScriptRoot 'LICENSE') $stage
     $zip = "$stage.zip"
     Remove-Item $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path "$stage\*" -DestinationPath $zip

@@ -32,22 +32,15 @@ namespace IcueAuraBridge
                     return c;
                 foreach (string raw in File.ReadAllLines(path))
                 {
-                    string line = raw.Trim();
-                    if (line.Length == 0 || line[0] == '#' || line[0] == ';' || line[0] == '[')
-                        continue;
-                    int eq = line.IndexOf('=');
-                    if (eq < 0)
-                        continue;
-                    string key = line.Substring(0, eq).Trim().ToLowerInvariant();
-                    string val = line.Substring(eq + 1).Trim();
-                    if (key == "motherboard")
-                        c.Motherboard = ParseBool(val);
-                    else if (key == "gpu")
-                        c.Gpu = ParseBool(val);
-                    else if (key == "gpu_allow_unlisted")
-                        c.GpuAllowUnlisted = ParseBool(val);
-                    else if (key.StartsWith("argb_header_") && key.EndsWith("_leds"))
-                        c.argbLeds[int.Parse(key.Substring(12, key.Length - 17))] = int.Parse(val);
+                    // One bad line must not throw away the settings after it.
+                    try
+                    {
+                        c.ParseLine(raw);
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Write("config.ini: ignoring line '" + raw.Trim() + "': " + e.Message);
+                    }
                 }
             }
             catch (Exception e)
@@ -57,10 +50,39 @@ namespace IcueAuraBridge
             return c;
         }
 
+        void ParseLine(string raw)
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line[0] == '#' || line[0] == ';' || line[0] == '[')
+                return;
+            int eq = line.IndexOf('=');
+            if (eq < 0)
+                return;
+            string key = line.Substring(0, eq).Trim().ToLowerInvariant();
+            string val = line.Substring(eq + 1).Trim();
+            int hash = val.IndexOf('#');   // allow "key = value   # comment"
+            if (hash >= 0)
+                val = val.Substring(0, hash).Trim();
+            if (key == "motherboard")
+                Motherboard = ParseBool(val);
+            else if (key == "gpu")
+                Gpu = ParseBool(val);
+            else if (key == "gpu_allow_unlisted")
+                GpuAllowUnlisted = ParseBool(val);
+            else if (key.StartsWith("argb_header_") && key.EndsWith("_leds"))
+                argbLeds[int.Parse(key.Substring(12, key.Length - 17))] = int.Parse(val);
+            else
+                throw new FormatException("unknown setting");
+        }
+
         static bool ParseBool(string s)
         {
             s = s.ToLowerInvariant();
-            return s == "1" || s == "true" || s == "yes" || s == "on";
+            if (s == "1" || s == "true" || s == "yes" || s == "on")
+                return true;
+            if (s == "0" || s == "false" || s == "no" || s == "off")
+                return false;
+            throw new FormatException("expected true or false");
         }
     }
 

@@ -27,6 +27,12 @@ namespace IcueAuraBridge
         public DateTime RetryAfter;  // error back-off
         public DateTime LastWrite;
         public int Writes;
+
+        // Statistics for the periodic log line (reset after each report)
+        public int StatApplies;      // frames iCUE handed over
+        public int StatWrites;       // frames written to the hardware
+        public double StatWriteMs;
+        public double StatMaxMs;
     }
 
     internal static class Bridge
@@ -43,6 +49,8 @@ namespace IcueAuraBridge
 
         const int RefreshMs = 5000;
         const int RetryMs = 5000;
+        const int StatsFirstSeconds = 15;   // first report soon after start, then every minute
+        const int StatsEverySeconds = 60;
 
         public static List<BridgeDevice> GetDevices()
         {
@@ -63,7 +71,10 @@ namespace IcueAuraBridge
         public static void Submit(BridgeDevice d)
         {
             lock (sync)
+            {
                 d.PendingFrame = (uint[])d.Colors.Clone();
+                d.StatApplies++;
+            }
             wake.Set();
         }
 
@@ -113,6 +124,8 @@ namespace IcueAuraBridge
         static void SenderLoop()
         {
             DateTime lastLoop = DateTime.UtcNow;
+            DateTime statsStart = lastLoop;
+            int statsInterval = StatsFirstSeconds;
             while (true)
             {
                 wake.WaitOne(1000);
@@ -159,9 +172,14 @@ namespace IcueAuraBridge
                         {
                             var sw = System.Diagnostics.Stopwatch.StartNew();
                             d.Hardware.Write(frame);
+                            double ms = sw.Elapsed.TotalMilliseconds;
                             if (d.Writes++ < 3)
-                                Log.Write("'" + d.Name + "': frame written in " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms" +
+                                Log.Write("'" + d.Name + "': frame written in " + ms.ToString("0.0", Inv) + " ms" +
                                           (init ? " (after entering direct mode)" : ""));
+                            d.StatWrites++;
+                            d.StatWriteMs += ms;
+                            if (ms > d.StatMaxMs)
+                                d.StatMaxMs = ms;
                             d.LastSent = frame;
                             d.LastWrite = now;
                         }
@@ -174,6 +192,36 @@ namespace IcueAuraBridge
                         try { d.Hardware.Close(); } catch { }
                     }
                 }
+
+                double elapsed = (DateTime.UtcNow - statsStart).TotalSeconds;
+                if (elapsed >= statsInterval)
+                {
+                    ReportStats(list, elapsed);
+                    statsStart = DateTime.UtcNow;
+                    statsInterval = StatsEverySeconds;
+                }
+            }
+        }
+
+        static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        // One line per device: how often iCUE sends frames and how fast they reach the hardware.
+        static void ReportStats(List<BridgeDevice> list, double seconds)
+        {
+            foreach (var d in list)
+            {
+                int applies, writes;
+                double total, max;
+                lock (sync)
+                {
+                    applies = d.StatApplies; writes = d.StatWrites; total = d.StatWriteMs; max = d.StatMaxMs;
+                    d.StatApplies = 0; d.StatWrites = 0; d.StatWriteMs = 0; d.StatMaxMs = 0;
+                }
+                if (applies == 0 && writes == 0)
+                    continue;
+                Log.Write(string.Format(Inv,
+                    "'{0}': iCUE {1:0.0} frames/s, written {2:0.0}/s (unchanged frames skipped), write avg {3:0.0} ms, max {4:0.0} ms",
+                    d.Name, applies / seconds, writes / seconds, writes > 0 ? total / writes : 0, max));
             }
         }
 
