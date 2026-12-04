@@ -10,11 +10,13 @@ namespace IcueAuraBridge
     //   gpu = true                  expose the graphics card
     //   argb_header_1_leds = 0      LEDs on ARGB header 1 (0 = header not shown in iCUE)
     //   gpu_allow_unlisted = false  also probe ASUS cards that are not in GpuList (at your own risk)
+    //   smoothing = true            fade between iCUE frames (~100 written frames/s, ~40 ms latency)
     internal sealed class Config
     {
         public bool Motherboard = true;
         public bool Gpu = true;
         public bool GpuAllowUnlisted;
+        public bool Smoothing = true;
         readonly Dictionary<int, int> argbLeds = new Dictionary<int, int>();
 
         public int ArgbHeaderLeds(int header)
@@ -69,6 +71,8 @@ namespace IcueAuraBridge
                 Gpu = ParseBool(val);
             else if (key == "gpu_allow_unlisted")
                 GpuAllowUnlisted = ParseBool(val);
+            else if (key == "smoothing")
+                Smoothing = ParseBool(val);
             else if (key.StartsWith("argb_header_") && key.EndsWith("_leds"))
                 argbLeds[int.Parse(key.Substring(12, key.Length - 17))] = int.Parse(val);
             else

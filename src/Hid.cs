@@ -127,7 +127,9 @@ namespace IcueAuraBridge
                                       IntPtr.Zero, FileMode.Open, Native.FILE_FLAG_OVERLAPPED, IntPtr.Zero);
             if (h.IsInvalid)
                 throw new IOException("Cannot open HID device (error " + Marshal.GetLastWin32Error() + ")");
-            var fs = new FileStream(h, FileAccess.ReadWrite, 4096, true);
+            // bufferSize 1 = no buffering. With a buffer, FileStream collects small writes and
+            // only sends them once 4 KB are queued, so the LEDs updated in jumps every 63 reports.
+            var fs = new FileStream(h, FileAccess.ReadWrite, 1, true);
             return new HidDevice(fs, info.OutputReportLength, info.InputReportLength);
         }
 

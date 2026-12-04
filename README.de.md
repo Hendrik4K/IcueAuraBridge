@@ -124,6 +124,7 @@ motherboard = true          # Onboard-LEDs und 12-V-RGB-Header des Mainboards an
 gpu = true                  # Grafikkarte anzeigen
 argb_header_1_leds = 0      # LEDs am ARGB-Header 1 (0 = ausgeblendet); ebenso _2_, _3_ ...
 gpu_allow_unlisted = false  # auch ASUS-Karten probieren, die nicht in GpuList.cs stehen (auf eigenes Risiko)
+smoothing = true            # zwischen iCUEs ~25 Bildern/s weich überblenden, für flüssige schnelle Effekte (~40 ms Verzögerung)
 ```
 
 Die LED-Anzahl an ARGB-Headern kann die Hardware nicht melden, also trägst du ein, wie viele LEDs der Streifen bzw. die Lüfter dort haben.

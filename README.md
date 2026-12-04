@@ -124,6 +124,7 @@ motherboard = true          # expose the mainboard's onboard LEDs and 12 V RGB h
 gpu = true                  # expose the graphics card
 argb_header_1_leds = 0      # LEDs connected to ARGB header 1 (0 = header hidden); also _2_, _3_ ...
 gpu_allow_unlisted = false  # also probe ASUS cards that are not in GpuList.cs (at your own risk)
+smoothing = true            # fade between iCUE's ~25 frames/s for smooth fast effects (~40 ms delay)
 ```
 
 The LED count of ARGB headers cannot be read from the hardware, so set it to the number of LEDs on the strip/fans connected there.
