@@ -470,10 +470,12 @@ namespace IcueAuraBridge.Setup
         void RunSteps(string titleKey, List<Step> steps, Action<Exception> finished)
         {
             working = true;
+            // Every row keeps room for one detail line, so the list doesn't jump; longer details push the rows below down.
+            Action<Step, Mark, string> set = (st, m, d) => { st.Row.Set(m, T(st.Key), string.IsNullOrEmpty(d) ? " " : d); Restack(steps); };
             ShowPage(() =>
             {
                 AddTitle(T(titleKey));
-                foreach (var s in steps) s.Row = AddRow(Mark.Pending, T(s.Key), "");
+                foreach (var s in steps) s.Row = AddRow(Mark.Pending, T(s.Key), " ");
             });
             var ui = SynchronizationContext.Current;
             new Thread(() =>
@@ -482,20 +484,20 @@ namespace IcueAuraBridge.Setup
                 foreach (var s in steps)
                 {
                     var step = s;
-                    ui.Send(_ => step.Row.Set(Mark.Busy, T(step.Key), ""), null);
+                    ui.Send(_ => set(step, Mark.Busy, ""), null);
                     Log.Write("Setup step: " + step.Key);
                     try
                     {
-                        string detail = step.Run(sub => ui.Post(_ => step.Row.Set(Mark.Busy, T(step.Key), sub + " …"), null)) ?? "";
+                        string detail = step.Run(sub => ui.Post(_ => set(step, Mark.Busy, sub + " …"), null)) ?? "";
                         bool note = detail.StartsWith("!");
                         if (note) detail = detail.Substring(1);
-                        ui.Send(_ => step.Row.Set(note ? Mark.Warn : Mark.Ok, T(step.Key), detail), null);
+                        ui.Send(_ => set(step, note ? Mark.Warn : Mark.Ok, detail), null);
                     }
                     catch (Exception e)
                     {
                         error = e;
                         Log.Write("Setup step " + step.Key + " failed: " + e);
-                        ui.Send(_ => step.Row.Set(Mark.Bad, T(step.Key), e.Message), null);
+                        ui.Send(_ => set(step, Mark.Bad, e.Message), null);
                         break;
                     }
                 }
@@ -505,6 +507,14 @@ namespace IcueAuraBridge.Setup
                     finished(error);
                 }, null);
             }) { IsBackground = true }.Start();
+        }
+
+        // Puts the step rows under each other again after one of them changed height, and fits the window.
+        void Restack(List<Step> steps)
+        {
+            int top = steps[0].Row.Top;
+            foreach (var s in steps) { s.Row.Top = top; top = s.Row.Bottom + Theme.S(8); }
+            ClientSize = new Size(W, top + Pad - Theme.S(8));
         }
 
         void FailedButtons(string context)
