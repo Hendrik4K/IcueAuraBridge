@@ -17,23 +17,11 @@ iCUE bringt schon ein ASUS-Plugin mit, will dafür aber Armoury Crate im Hinterg
 
 1. **Hardware prüfen** (siehe **Voraussetzungen**).
 2. **Armoury Crate entfernen** mit dem *Armoury Crate Uninstall Tool* von der ASUS-Supportseite, danach neu starten. Armoury Crate und ASUS LightingService belegen dieselbe Schnittstelle wie die Bridge, beide gleichzeitig geht nicht.
-3. **`IcueAuraBridge-<version>.zip`** unter **Releases** (rechts) herunterladen und **entpacken**. Nicht direkt aus dem Zip starten.
-4. **`install.ps1`** per Rechtsklick → **Mit PowerShell ausführen**, oder im Terminal in diesem Ordner:
+3. **`IcueAuraBridge-Setup.exe`** unter **Releases** (rechts) herunterladen und starten. Adminrechte braucht es dafür noch nicht.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-
-   Admin-Abfrage bestätigen. Ein zweites Fenster läuft kurz durch, danach steht da:
-
-   ```
-   IcueAuraBridge: stopping iCUE and its plugin host
-   IcueAuraBridge: installed 1.0.0.0 to C:\Program Files\IcueAuraBridge\IcueAuraBridge.dll
-   IcueAuraBridge: log and settings in C:\ProgramData\IcueAuraBridge
-   IcueAuraBridge: starting iCUE again
-   ```
-
-5. **iCUE startet von selbst neu.** Nach ein paar Sekunden zeigt der Startbildschirm das Mainboard unter seinem Modellnamen und die Grafikkarte als **ASUS GPU: …**.
+   Windows zeigt eventuell zuerst **„Der Computer wurde durch Windows geschützt“**, weil die Datei nicht mit einem kostenpflichtigen Zertifikat signiert ist. Klick auf **Weitere Informationen → Trotzdem ausführen**. Zum Prüfen liegt im Release auch `IcueAuraBridge-Setup.exe.sha256`; `Get-FileHash .\IcueAuraBridge-Setup.exe` muss denselben Wert zeigen.
+4. **Das Setup prüft deinen PC** (iCUE, ASUS-Plugin, Armoury Crate, Mainboard, Grafikkarte) und zeigt, was es tun wird. Klick auf **Schnell einrichten (empfohlen)**, oder vorher auf **Anpassen**, um Geräte, ARGB-LEDs und weiche Übergänge zu wählen. Windows fragt einmal nach Adminrechten, weil iCUE die Bridge als Systemdienst lädt.
+5. **iCUE startet von selbst neu.** Das Setup wartet, bis die Bridge deine Geräte gefunden hat, und zeigt dann **Läuft.** mit allem, was gefunden wurde. In iCUE zeigt der Startbildschirm das Mainboard unter seinem Modellnamen und die Grafikkarte als **ASUS GPU: …**.
 6. **Kachel anklicken → Beleuchtungseffekte.** Jede LED ist einzeln steuerbar, mit allen iCUE-Ebenen: Effekte, Beleuchtungsverknüpfung mit deinen Corsair-Geräten, Temperaturfarben, Murals. Fertig.
 
 **Du bist ein entspannter Typ oder ein entspanntes Girl?** Dann gib einfach diesen Prompt an deinen KI-Agenten (z. B. Claude Code oder Codex auf deinem PC). Er prüft deine Hardware, findet Armoury-Crate-Reste und fragt dich bei allem, was er ändern will.
@@ -45,18 +33,14 @@ Prüfe zuerst nur und frag mich vor jeder Änderung:
 2. Mainboard: Gibt es einen „AURA LED Controller“ mit VID_0B05 und PID 18F3, 1939, 19AF, 1AA6 oder 1BED (`Get-PnpDevice -PresentOnly`)?
 3. Grafikkarte: Lies die PNPDeviceID aus (`Get-CimInstance Win32_VideoController`) und gleiche Geräte-ID und ASUS-Subsystem mit `src/GpuList.cs` im Repo ab. Sag mir, was davon unterstützt wird.
 4. Ist Armoury Crate oder ASUS LightingService installiert oder `aura.sdk.1` schon registriert? Wenn ja, erklär mir, wie ich es mit dem „Armoury Crate Uninstall Tool“ von ASUS entferne. Deinstalliere nichts selbst.
-5. Lade das Zip aus dem neuesten GitHub-Release, entpacke es in einen eigenen Ordner, fass mir kurz zusammen, was `install.ps1` tut, und starte es erst nach meinem OK. Die Admin-Abfrage bestätige ich selbst.
+5. Lade `IcueAuraBridge-Setup.exe` und `IcueAuraBridge-Setup.exe.sha256` aus dem neuesten GitHub-Release, vergleiche den Hash und starte das Setup nach meinem OK. Durchklicken und die Admin-Abfrage bestätigen mache ich selbst.
 6. Lies danach `C:\ProgramData\IcueAuraBridge\bridge.log` und sag mir, welche Geräte gefunden wurden und wo ich sie in iCUE finde.
-7. Frag mich, ob an den ARGB-Headern des Mainboards LED-Streifen oder Lüfter hängen. Wenn ja, trag nach meinem OK die LED-Anzahl in `C:\ProgramData\IcueAuraBridge\config.ini` ein (z. B. `argb_header_1_leds = 30`) und starte iCUE neu.
+7. Frag mich, ob an den ARGB-Headern des Mainboards LED-Streifen oder Lüfter hängen. Wenn ja, sag mir, dass ich „IcueAuraBridge“ im Startmenü öffne, auf „Ändern“ klicke und dort die LED-Anzahl einstelle.
 ```
 
-**Deinstallieren:**
+**Ändern, Reparieren, Entfernen:** Öffne **IcueAuraBridge** im Startmenü (oder starte `IcueAuraBridge-Setup.exe` noch einmal). Es zeigt, ob die Bridge geladen ist und welche Geräte sie gefunden hat, und bietet **Ändern · Reparieren · Entfernen** an. Entfernen geht auch unter **Einstellungen → Apps → Installierte Apps**. Deine Einstellungen bleiben, außer du schaltest **Einstellungen auch löschen?** ein.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
-```
-
-Entfernt DLL und Registrierung und startet iCUE neu. `C:\ProgramData\IcueAuraBridge` (Einstellungen und Log) bleibt liegen, den Ordner kannst du selbst löschen.
+**Du kommst von Version 1.0 (`install.ps1`)?** Starte einfach das neue Setup. Es erkennt die alte Installation, bietet **Auf 1.1.0 aktualisieren** an und behält deine `config.ini` (eine geprüfte Sicherung landet in `C:\ProgramData\IcueAuraBridge\backups`).
 
 </details>
 
@@ -68,7 +52,7 @@ Entfernt DLL und Registrierung und startet iCUE neu. `C:\ProgramData\IcueAuraBri
 - **Sync mit Corsair**<br>Über die Beleuchtungsverknüpfung läuft alles im Gleichtakt, inklusive Temperaturfarben und Murals.
 - **Kein zweiter RGB-Stack**<br>Kein Armoury Crate, kein OpenRGB oder SignalRGB, die sich mit iCUE um dieselbe Hardware streiten.
 - **Unsichtbar**<br>Keine App, kein Tray-Symbol, kein Dienst. Nur eine DLL, die iCUE bei Bedarf lädt. iCUE-Updates machen nichts kaputt, weil keine iCUE-Dateien verändert werden.
-- **ARGB-Header (optional)**<br>Streifen und Lüfter an den 5-V-ARGB-Headern lassen sich per LED-Anzahl in der `config.ini` freischalten (noch ungetestet, Feedback erwünscht).
+- **ARGB-Header (optional)**<br>Streifen und Lüfter an den 5-V-ARGB-Headern lassen sich per LED-Anzahl unter **Anpassen** im Setup freischalten (noch ungetestet, Feedback erwünscht).
 
 <ins>Warum es das gibt:</ins> Wer iCUE und ein ASUS-Board hat, hört meistens: „Installier halt Armoury Crate dazu“ oder „Nimm OpenRGB statt iCUE“. Beides heißt zwei RGB-Programme, die sich um dieselbe Hardware kloppen. Dabei hat iCUE die ASUS-Anbindung längst eingebaut, ihm fehlt nur die eine ASUS-Schnittstelle, die Armoury Crate mitinstallieren würde. Genau die liefert dieses Projekt, und sonst nichts.
 
@@ -117,33 +101,43 @@ Passt nur eins von beiden, ist das okay: Die Bridge nimmt, was sie findet.
 <details>
 <summary><b>⚙️ Einstellungen und Fehlersuche</b></summary>
 
-**Einstellungen** in `C:\ProgramData\IcueAuraBridge\config.ini` (als Admin öffnen, danach iCUE neu starten):
+**Einstellungen:** Startmenü → **IcueAuraBridge** → **Ändern**. Dort schaltest du Mainboard und Grafikkarte an oder aus, stellst die LED-Anzahl je ARGB-Header ein und schaltest die weichen Übergänge an oder aus. Das Setup schreibt die Datei, sichert die alte und startet iCUE neu.
+
+Die LED-Anzahl an ARGB-Headern kann die Hardware nicht melden, also stellst du ein, wie viele LEDs der Streifen bzw. die Lüfter dort haben.
+
+Zum Nachschauen: So schreibt das Setup `C:\ProgramData\IcueAuraBridge\config.ini` (Standardwerte). Änderst du sie von Hand, starte danach iCUE neu; kaputte Zeilen werden einzeln übersprungen und in `bridge.log` genannt.
 
 ```ini
-motherboard = true          # Onboard-LEDs und 12-V-RGB-Header des Mainboards anzeigen
-gpu = true                  # Grafikkarte anzeigen
-argb_header_1_leds = 0      # LEDs am ARGB-Header 1 (0 = ausgeblendet); ebenso _2_, _3_ ...
-gpu_allow_unlisted = false  # auch ASUS-Karten probieren, die nicht in GpuList.cs stehen (auf eigenes Risiko)
-smoothing = true            # zwischen iCUEs ~25 Bildern/s weich überblenden, für flüssige schnelle Effekte (~40 ms Verzögerung)
+# IcueAuraBridge settings. Easiest to change with "IcueAuraBridge" in the start menu;
+# after editing by hand, restart iCUE. Broken lines are skipped and named in bridge.log.
+motherboard = true
+gpu = true
+# LEDs on the mainboard's ARGB headers (0 = header not shown in iCUE)
+argb_header_1_leds = 0
+# Also try ASUS graphics cards that are not on the known list (at your own risk)
+gpu_allow_unlisted = false
+# Fade between iCUE's ~25 frames/s for smooth fast effects (~40 ms delay)
+smoothing = true
 ```
-
-Die LED-Anzahl an ARGB-Headern kann die Hardware nicht melden, also trägst du ein, wie viele LEDs der Streifen bzw. die Lüfter dort haben.
 
 **Fehlersuche** mit `C:\ProgramData\IcueAuraBridge\bridge.log`:
 
 | Log | Bedeutung |
 |---|---|
-| gar kein Log | iCUEs ASUS-Plugin hat die Bridge nie geladen: prüfen, ob der Installer durchlief und iCUE neu gestartet wurde |
+| gar kein Log | iCUEs ASUS-Plugin hat die Bridge nie geladen: IcueAuraBridge im Startmenü öffnen und **Reparieren** klicken |
 | `AuraSdk created …`, aber `0 device(s)` | keine unterstützte Hardware gefunden, die Zeilen davor sagen warum (z. B. Grafikkarte nicht in der Liste) |
 | `frame written …` | alles läuft, iCUE schickt Farben |
 
-iCUEs eigenes Log (`%LOCALAPPDATA%\Corsair\CUE4\logs`) zeigt, was das ASUS-Plugin macht. Bei einem Issue bitte `bridge.log` anhängen.
+iCUEs eigenes Log (`%LOCALAPPDATA%\Corsair\CUE4\logs`) zeigt, was das ASUS-Plugin macht. **Problem melden** im Setup öffnet ein GitHub-Issue, in dem deine Systemdaten und die letzten Zeilen aus `bridge.log` schon drinstehen; du siehst alles, bevor du es abschickst.
 
-**Was der Installer anfasst:**
+**Was das Setup anfasst** (jede Änderung steht auch in `journal.log`, **Entfernen** nimmt sie zurück):
 
-- `C:\Program Files\IcueAuraBridge\IcueAuraBridge.dll`
+- `C:\Program Files\IcueAuraBridge\` mit `IcueAuraBridge.dll` und einer Kopie des Setups für spätere Änderungen
 - COM-Registrierung `aura.sdk.1` / CLSID `{05921124-5057-483E-A037-E9497B523590}` in `HKLM\SOFTWARE\Classes`
-- `C:\ProgramData\IcueAuraBridge\` für `config.ini` und `bridge.log`
+- den Eintrag unter **Apps** und, wenn gewählt, einen Eintrag im Startmenü
+- `C:\ProgramData\IcueAuraBridge\` für `config.ini`, `bridge.log`, `setup.log`, `journal.log` und bis zu 5 Sicherungen der `config.ini`
+
+Fremde Software entfernt es nie. Steht Armoury Crate im Weg, sagt das Setup das und ändert nichts.
 
 </details>
 
@@ -172,8 +166,8 @@ iCUE ─▶ plugins\ASUS\asus_plugin.dll (von Corsair, signiert)
 **Selbst bauen (für Bastler):** Kein Visual Studio nötig, der C#-Compiler von .NET Framework 4 ist Teil von Windows:
 
 ```powershell
-.\build.ps1            # -> bin\IcueAuraBridge.dll
-.\build.ps1 -Package   # -> dist\IcueAuraBridge-<version>.zip
+.\build.ps1            # -> bin\IcueAuraBridge.dll und bin\IcueAuraBridge-Setup.exe (die DLL steckt im Setup)
+.\build.ps1 -Package   # -> dist\IcueAuraBridge-Setup.exe und die .sha256 dazu
 ```
 
 In `test\` liegen Python-Skripte aus der Entwicklung: `probe_hw.py` (reiner Lese-Test der Hardware) und `hardware_test.py` (steuert die Hardware über die COM-Schnittstelle genau wie iCUEs Plugin, braucht die registrierte DLL).

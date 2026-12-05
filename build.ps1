@@ -1,27 +1,54 @@
-# Builds bin\IcueAuraBridge.dll with the C# compiler that ships with .NET Framework 4.x
-# (part of every Windows 10/11 installation, no Visual Studio needed).
-# -Package additionally creates dist\IcueAuraBridge-<version>.zip for a release.
+# Builds IcueAuraBridge with the C# compiler that ships with Windows (.NET Framework 4.x). No SDK needed.
+#   .\build.ps1            -> bin\IcueAuraBridge.dll and bin\IcueAuraBridge-Setup.exe (the DLL is inside the setup)
+#   .\build.ps1 -Package   -> also dist\IcueAuraBridge-Setup.exe and dist\IcueAuraBridge-Setup.exe.sha256
 param([switch]$Package)
-
 $ErrorActionPreference = 'Stop'
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$out = Join-Path $PSScriptRoot 'bin'
-New-Item -ItemType Directory -Force $out | Out-Null
+$root = $PSScriptRoot
 
-& $csc /nologo /target:library /platform:anycpu /optimize+ /warn:4 `
-    "/out:$out\IcueAuraBridge.dll" (Join-Path $PSScriptRoot 'src\*.cs')
-if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
-Write-Host "Built $out\IcueAuraBridge.dll"
+$fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+$csc = Join-Path $fw 'csc.exe'
+$bin = Join-Path $root 'bin'
+$obj = Join-Path $root 'obj'
+New-Item -ItemType Directory -Force $bin, $obj | Out-Null
+
+# 1. The bridge DLL that iCUE loads.
+$dll = Join-Path $bin 'IcueAuraBridge.dll'
+& $csc /nologo /target:library /platform:anycpu /optimize+ /warn:4 "/out:$dll" (Join-Path $root 'src\*.cs')
+if ($LASTEXITCODE) { throw "csc failed with exit code $LASTEXITCODE (DLL)" }
+Write-Host "Built $dll"
+
+# 2. The setup. It shares the version and the hardware lists with the DLL and carries the DLL inside.
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'Microsoft.VisualBasic.dll',
+        'System.Management.dll', 'System.ServiceProcess.dll' | ForEach-Object { '/reference:' + (Join-Path $fw $_) }
+$sources = @((Get-ChildItem -LiteralPath "$root\setup" -Filter '*.cs').FullName) +
+           @('Version.cs', 'Hid.cs', 'GpuList.cs' | ForEach-Object { Join-Path $root "src\$_" })
+$exe = Join-Path $bin 'IcueAuraBridge-Setup.exe'
+$ico = Join-Path $obj 'IcueAuraBridge.ico'
+
+function Compile([string]$target, [string]$icon) {
+    $cscArgs = @('/nologo', '/codepage:65001', '/target:winexe', '/platform:anycpu', '/optimize+',
+                 "/win32manifest:$root\setup\App.manifest", "/resource:$dll,IcueAuraBridge.dll", "/out:$target") + $refs
+    if ($icon) { $cscArgs += "/win32icon:$icon" }
+    & $csc @cscArgs $sources
+    if ($LASTEXITCODE) { throw "csc failed with exit code $LASTEXITCODE (setup)" }
+}
+
+# Pass 1 draws the icon (the same one the window uses), pass 2 builds the setup with it.
+$stage = Join-Path $obj 'stage1.exe'
+Compile $stage $null
+$p = Start-Process -FilePath $stage -ArgumentList '--write-icon', "`"$ico`"" -Wait -PassThru -WindowStyle Hidden
+if ($p.ExitCode -or -not (Test-Path $ico)) { throw 'The icon could not be written.' }
+Compile $exe $ico
+Remove-Item $stage -Force
+Write-Host "Built $exe ($((Get-Item $exe).VersionInfo.FileVersion))"
 
 if ($Package) {
-    $version = [Reflection.AssemblyName]::GetAssemblyName("$out\IcueAuraBridge.dll").Version.ToString(3)
-    $stage = Join-Path $PSScriptRoot "dist\IcueAuraBridge-$version"
-    Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force "$stage\bin" | Out-Null
-    Copy-Item "$out\IcueAuraBridge.dll" "$stage\bin\"
-    Copy-Item (Join-Path $PSScriptRoot 'install.ps1'), (Join-Path $PSScriptRoot 'README.md'), (Join-Path $PSScriptRoot 'README.de.md'), (Join-Path $PSScriptRoot 'LICENSE') $stage
-    $zip = "$stage.zip"
-    Remove-Item $zip -ErrorAction SilentlyContinue
-    Compress-Archive -Path "$stage\*" -DestinationPath $zip
-    Write-Host "Packaged $zip"
+    $dist = Join-Path $root 'dist'
+    New-Item -ItemType Directory -Force $dist | Out-Null
+    $setup = Join-Path $dist 'IcueAuraBridge-Setup.exe'
+    Copy-Item $exe $setup -Force
+    $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath "$setup.sha256" -Value "$hash  IcueAuraBridge-Setup.exe" -Encoding ascii -NoNewline
+    Write-Host "Packaged $setup"
+    Write-Host "SHA256: $hash"
 }
