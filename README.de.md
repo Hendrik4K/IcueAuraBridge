@@ -24,7 +24,7 @@ iCUE bringt schon ein ASUS-Plugin mit, will dafür aber Armoury Crate im Hinterg
 3. **`IcueAuraBridge-Setup.exe`** über den blauen Knopf oben (oder unter **Releases** rechts) herunterladen und starten. Adminrechte braucht es dafür noch nicht.
 
    Windows zeigt eventuell zuerst **„Der Computer wurde durch Windows geschützt“**, weil die Datei nicht mit einem kostenpflichtigen Zertifikat signiert ist. Klick auf **Weitere Informationen → Trotzdem ausführen**. Zum Prüfen liegt im Release auch `IcueAuraBridge-Setup.exe.sha256`; `Get-FileHash .\IcueAuraBridge-Setup.exe` muss denselben Wert zeigen (dort in Großbuchstaben, das ist egal).
-4. **Das Setup prüft deinen PC** (iCUE, ASUS-Plugin, Armoury Crate, Mainboard, Grafikkarte) und zeigt, was es tun wird. Klick auf **Schnell einrichten (empfohlen)**, oder vorher auf **Anpassen**, um Geräte, ARGB-LEDs und weiche Übergänge zu wählen. Windows fragt einmal nach Adminrechten, weil iCUE die Bridge als Systemdienst lädt.
+4. **Das Setup prüft deinen PC** (iCUE, ASUS-Plugin, Armoury Crate, Mainboard, Grafikkarte) und zeigt, was es tun wird. Klick zweimal auf **Weiter >**, lass **Schnell einrichten (empfohlen)** ausgewählt und klick auf **Installieren**. Mit **Anpassen** wählst du vorher Geräte, ARGB-LEDs und weiche Übergänge. Windows fragt einmal nach Adminrechten, weil iCUE die Bridge als Systemdienst lädt.
 5. **iCUE startet von selbst neu.** Das Setup wartet, bis die Bridge deine Geräte gefunden hat, und zeigt dann **Läuft.** mit allem, was gefunden wurde. In iCUE zeigt der Startbildschirm das Mainboard unter seinem Modellnamen und die Grafikkarte als **ASUS GPU: …**.
 6. **Kachel anklicken → Beleuchtungseffekte.** Jede LED ist einzeln steuerbar, mit allen iCUE-Ebenen: Effekte, Beleuchtungsverknüpfung mit deinen Corsair-Geräten, Temperaturfarben, Murals. Fertig.
 
@@ -44,7 +44,7 @@ Prüfe zuerst nur und frag mich vor jeder Änderung:
 
 **Ändern, Reparieren, Entfernen:** Öffne **IcueAuraBridge** im Startmenü (oder starte `IcueAuraBridge-Setup.exe` noch einmal). Es zeigt, ob die Bridge geladen ist und welche Geräte sie gefunden hat, und bietet **Ändern · Reparieren · Entfernen** an. Entfernen geht auch unter **Einstellungen → Apps → Installierte Apps**. Deine Einstellungen bleiben, außer du schaltest **Einstellungen auch löschen?** ein.
 
-**Du kommst von Version 1.0 (`install.ps1`)?** Starte einfach das neue Setup. Es erkennt die alte Installation, bietet **Auf 1.2.0 aktualisieren** an und behält deine `config.ini` (eine geprüfte Sicherung landet in `C:\ProgramData\IcueAuraBridge\backups`).
+**Du kommst von Version 1.0 (`install.ps1`)?** Starte einfach das neue Setup. Es erkennt die alte Installation, bietet **Auf 1.2.1 aktualisieren** an und behält deine `config.ini` (eine geprüfte Sicherung landet in `C:\ProgramData\IcueAuraBridge\backups`).
 
 </details>
 

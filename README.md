@@ -24,7 +24,7 @@ iCUE already ships an ASUS plugin, but it expects Armoury Crate running in the b
 3. **Download `IcueAuraBridge-Setup.exe`** with the blue button above (or under **Releases** on the right) and start it. No admin rights are needed for that yet.
 
    Windows may first show **"Windows protected your PC"**, because the file isn't signed with a paid certificate. Click **More info → Run anyway**. To check the file: the release also has `IcueAuraBridge-Setup.exe.sha256`, and `Get-FileHash .\IcueAuraBridge-Setup.exe` must show the same value (it prints it in capitals, that doesn't matter).
-4. **The setup checks your PC** (iCUE, ASUS plugin, Armoury Crate, mainboard, graphics card) and lists what it will do. Click **Quick setup (recommended)**, or **Customize** to pick devices, ARGB LEDs and smoothing first. Windows asks once for admin rights, because iCUE loads the bridge as a system service.
+4. **The setup checks your PC** (iCUE, ASUS plugin, Armoury Crate, mainboard, graphics card) and lists what it will do. Click **Next >** twice, keep **Quick setup (recommended)** selected and click **Install**. Pick **Customize** to choose devices, ARGB LEDs and smoothing first. Windows asks once for admin rights, because iCUE loads the bridge as a system service.
 5. **iCUE restarts by itself.** The setup waits until the bridge has found your devices and shows **Up and running.** with what it found. In iCUE the home screen shows the mainboard under its model name and the graphics card as **ASUS GPU: …**.
 6. **Click a tile → Lighting Effects.** Every LED can be controlled on its own with all of iCUE's lighting layers: effects, lighting links with your Corsair devices, temperature colours, Murals. Done.
 
@@ -44,7 +44,7 @@ Only check first, and ask me before every change:
 
 **Change, repair, remove:** open **IcueAuraBridge** in the start menu (or start `IcueAuraBridge-Setup.exe` again). It shows whether the bridge is loaded and which devices it found, and offers **Change · Repair · Remove**. Removing also works under **Settings → Apps → Installed apps**. Your settings stay unless you switch on **Delete settings too?**.
 
-**Coming from version 1.0 (`install.ps1`)?** Just start the new setup. It recognises the old installation, offers **Update to 1.2.0** and keeps your `config.ini` (a checked backup goes to `C:\ProgramData\IcueAuraBridge\backups`).
+**Coming from version 1.0 (`install.ps1`)?** Just start the new setup. It recognises the old installation, offers **Update to 1.2.1** and keeps your `config.ini` (a checked backup goes to `C:\ProgramData\IcueAuraBridge\backups`).
 
 </details>
 
