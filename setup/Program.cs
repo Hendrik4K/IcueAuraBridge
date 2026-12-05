@@ -10,15 +10,12 @@ namespace IcueAuraBridge.Setup
     //   --setup         maintenance page (start menu, Apps "Change")
     //   --uninstall     remove page (Apps "Uninstall")
     //   --run <job>     elevated copy: install, repair, change, update or remove straight away
-    //   --write-icon    build helper: writes the .ico and exits
     //   --lang de|en    language for this start
     static class Program
     {
         [STAThread]
         static int Main(string[] args)
         {
-            int iconAt = Array.FindIndex(args, a => a.Equals("--write-icon", StringComparison.OrdinalIgnoreCase));
-            if (iconAt >= 0 && iconAt + 1 < args.Length) { Art.WriteIco(args[iconAt + 1]); return 0; }
 
             Func<string, bool> has = name => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
             Func<string, string> value = name =>

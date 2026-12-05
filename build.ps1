@@ -1,6 +1,8 @@
 # Builds IcueAuraBridge with the C# compiler that ships with Windows (.NET Framework 4.x). No SDK needed.
 #   .\build.ps1            -> bin\IcueAuraBridge.dll and bin\IcueAuraBridge-Setup.exe (the DLL is inside the setup)
 #   .\build.ps1 -Package   -> also dist\IcueAuraBridge-Setup.exe and dist\IcueAuraBridge-Setup.exe.sha256
+#   Upload both to the release under exactly these names: the README button links to
+#   releases/latest/download/IcueAuraBridge-Setup.exe, so a renamed file (e.g. with a version) breaks it.
 param([switch]$Package)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -23,23 +25,13 @@ $refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.F
 $sources = @((Get-ChildItem -LiteralPath "$root\setup" -Filter '*.cs').FullName) +
            @('Version.cs', 'Hid.cs', 'GpuList.cs' | ForEach-Object { Join-Path $root "src\$_" })
 $exe = Join-Path $bin 'IcueAuraBridge-Setup.exe'
-$ico = Join-Path $obj 'IcueAuraBridge.ico'
+$ico = Join-Path $root 'setup\logo.ico'     # the logo (also used for the window icon, embedded as a resource)
 
-function Compile([string]$target, [string]$icon) {
-    $cscArgs = @('/nologo', '/codepage:65001', '/target:winexe', '/platform:anycpu', '/optimize+',
-                 "/win32manifest:$root\setup\App.manifest", "/resource:$dll,IcueAuraBridge.dll", "/out:$target") + $refs
-    if ($icon) { $cscArgs += "/win32icon:$icon" }
-    & $csc @cscArgs $sources
-    if ($LASTEXITCODE) { throw "csc failed with exit code $LASTEXITCODE (setup)" }
-}
-
-# Pass 1 draws the icon (the same one the window uses), pass 2 builds the setup with it.
-$stage = Join-Path $obj 'stage1.exe'
-Compile $stage $null
-$p = Start-Process -FilePath $stage -ArgumentList '--write-icon', "`"$ico`"" -Wait -PassThru -WindowStyle Hidden
-if ($p.ExitCode -or -not (Test-Path $ico)) { throw 'The icon could not be written.' }
-Compile $exe $ico
-Remove-Item $stage -Force
+$cscArgs = @('/nologo', '/codepage:65001', '/target:winexe', '/platform:anycpu', '/optimize+',
+             "/win32manifest:$root\setup\App.manifest", "/win32icon:$ico", "/resource:$ico,logo.ico",
+             "/resource:$dll,IcueAuraBridge.dll", "/out:$exe") + $refs
+& $csc @cscArgs $sources
+if ($LASTEXITCODE) { throw "csc failed with exit code $LASTEXITCODE (setup)" }
 Write-Host "Built $exe ($((Get-Item $exe).VersionInfo.FileVersion))"
 
 if ($Package) {

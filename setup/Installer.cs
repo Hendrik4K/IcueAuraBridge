@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -225,10 +226,22 @@ namespace IcueAuraBridge.Setup
             File.WriteAllText(Paths.ConfigFile, o.ConfigText(), new System.Text.UTF8Encoding(false));
         }
 
-        public static void SetStartMenu(bool on)
+        // Start menu entry (found by Windows search) and desktop icon; both open this setup window.
+        public static string SetShortcuts(Options o)
         {
-            string link = Paths.StartMenuLink;
+            SetLink(Paths.StartMenuLink, o.StartMenu);
+            SetLink(Paths.DesktopLink, o.Desktop);
+            Journal.Add("desktop", o.Desktop ? "1" : "0");
+            var on = new List<string>();
+            if (o.StartMenu) on.Add(L.T("link_startmenu"));
+            if (o.Desktop) on.Add(L.T("link_desktop"));
+            return on.Count > 0 ? string.Join(" · ", on.ToArray()) : L.T("off");
+        }
+
+        static void SetLink(string link, bool on)
+        {
             if (!on) { if (File.Exists(link)) File.Delete(link); return; }
+            Directory.CreateDirectory(Path.GetDirectoryName(link));
             Type t = Type.GetTypeFromProgID("WScript.Shell");
             object shell = Activator.CreateInstance(t);
             try
@@ -274,6 +287,7 @@ namespace IcueAuraBridge.Setup
             foreach (var f in Journal.Read().Where(e => e[0] == "link" && e.Length >= 2))
                 if (File.Exists(f[1])) File.Delete(f[1]);
             if (File.Exists(Paths.StartMenuLink)) File.Delete(Paths.StartMenuLink);
+            if (File.Exists(Paths.DesktopLink)) File.Delete(Paths.DesktopLink);
         }
 
         public static void RemoveData()

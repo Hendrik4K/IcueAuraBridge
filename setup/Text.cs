@@ -105,6 +105,8 @@ namespace IcueAuraBridge.Setup
             { "dev_gpu_cap", new[] { "Grafikkarte", "Graphics card" } },
             { "wh_smoothing", new[] { "Schnelle Effekte werden weich überblendet", "Fast effects are blended smoothly" } },
             { "wh_startmenu", new[] { "Ein Eintrag im Startmenü öffnet später dieses Fenster", "A start menu entry opens this window later" } },
+            { "wh_desktop", new[] { "Ein Symbol auf dem Desktop öffnet später dieses Fenster", "A desktop icon opens this window later" } },
+            { "wh_links_both", new[] { "Symbol auf dem Desktop und Eintrag im Startmenü öffnen später dieses Fenster", "A desktop icon and a start menu entry open this window later" } },
             { "wh_apps", new[] { "Entfernen geht jederzeit über „Apps“", "You can remove it any time under “Apps”" } },
             { "wh_icue_restart", new[] { "iCUE startet kurz neu", "iCUE restarts briefly" } },
 
@@ -123,6 +125,8 @@ namespace IcueAuraBridge.Setup
                                             "iCUE sends only about 25 frames per second. The bridge blends in between, about 40 ms later." } },
             { "opt_startmenu", new[] { "Eintrag im Startmenü", "Start menu entry" } },
             { "opt_startmenu_hint", new[] { "Öffnet dieses Fenster zum Ändern, Reparieren oder Entfernen.", "Opens this window to change, repair or remove." } },
+            { "opt_desktop", new[] { "Symbol auf dem Desktop", "Desktop icon" } },
+            { "opt_desktop_hint", new[] { "Gleiche Verknüpfung wie im Startmenü. Du kannst sie jederzeit löschen.", "Same shortcut as in the start menu. You can delete it any time." } },
             { "btn_setup", new[] { "Einrichten", "Set up" } },
             { "btn_apply", new[] { "Übernehmen", "Apply" } },
 
@@ -134,7 +138,9 @@ namespace IcueAuraBridge.Setup
             { "step_copy", new[] { "Dateien kopieren", "Copy files" } },
             { "step_register", new[] { "Bei iCUE anmelden", "Register with iCUE" } },
             { "step_config", new[] { "Einstellungen speichern", "Save settings" } },
-            { "step_startmenu", new[] { "Startmenü", "Start menu" } },
+            { "step_links", new[] { "Verknüpfungen", "Shortcuts" } },
+            { "link_startmenu", new[] { "Startmenü", "Start menu" } },
+            { "link_desktop", new[] { "Desktop", "Desktop" } },
             { "step_apps", new[] { "Eintrag unter „Apps“", "Entry under “Apps”" } },
             { "step_start_icue", new[] { "iCUE starten", "Start iCUE" } },
             { "step_start_icue_plain", new[] { "iCUE wieder starten", "Start iCUE again" } },

@@ -44,6 +44,12 @@ namespace IcueAuraBridge.Setup
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), AppName + ".lnk"); }
         }
 
+        // The user's own desktop, so they can delete the icon without an admin prompt.
+        public static string DesktopLink
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk"); }
+        }
+
         public static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         public static bool IsInstalledCopy

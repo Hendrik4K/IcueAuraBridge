@@ -8,7 +8,7 @@
 
 iCUE already ships an ASUS plugin, but it expects Armoury Crate running in the background. IcueAuraBridge is that one missing piece: a small DLL that presents itself to iCUE as the ASUS Aura SDK and drives the hardware directly over USB and the NVIDIA driver. No extra app, no tray icon, no background service and no ASUS software. Mainboard and graphics card show up as regular tiles in iCUE and sync with your Corsair devices.
 
-**⬇ [Download for Windows](https://github.com/Hendrik4K/IcueAuraBridge/releases/latest)** (free, GPL-2.0)
+<p align="center"><a href="https://github.com/Hendrik4K/IcueAuraBridge/releases/latest/download/IcueAuraBridge-Setup.exe"><img src="docs/badges/download-windows.svg" height="64" alt="Download for Windows 10 / 11: IcueAuraBridge-Setup.exe"></a></p>
 
 <p align="center"><img src="docs/setup-demo-en.gif" width="820" alt="Setup demo: download IcueAuraBridge-Setup.exe from GitHub, run the quick setup, and the ASUS mainboard and graphics card join the same colour cycle as the Corsair pump and RAM"></p>
 
@@ -19,7 +19,7 @@ iCUE already ships an ASUS plugin, but it expects Armoury Crate running in the b
 
 1. **Check your hardware** (see **Requirements**).
 2. **Remove Armoury Crate** with ASUS' *Armoury Crate Uninstall Tool* from the ASUS support site, then reboot. Armoury Crate and ASUS LightingService register the same interface as the bridge, so they can't be installed at the same time.
-3. **Download `IcueAuraBridge-Setup.exe`** under **Releases** (on the right) and start it. No admin rights are needed for that yet.
+3. **Download `IcueAuraBridge-Setup.exe`** with the blue button above (or under **Releases** on the right) and start it. No admin rights are needed for that yet.
 
    Windows may first show **"Windows protected your PC"**, because the file isn't signed with a paid certificate. Click **More info → Run anyway**. To check the file: the release also has `IcueAuraBridge-Setup.exe.sha256`, and `Get-FileHash .\IcueAuraBridge-Setup.exe` must show the same value (it prints it in capitals, that doesn't matter).
 4. **The setup checks your PC** (iCUE, ASUS plugin, Armoury Crate, mainboard, graphics card) and lists what it will do. Click **Quick setup (recommended)**, or **Customize** to pick devices, ARGB LEDs and smoothing first. Windows asks once for admin rights, because iCUE loads the bridge as a system service.
@@ -42,7 +42,7 @@ Only check first, and ask me before every change:
 
 **Change, repair, remove:** open **IcueAuraBridge** in the start menu (or start `IcueAuraBridge-Setup.exe` again). It shows whether the bridge is loaded and which devices it found, and offers **Change · Repair · Remove**. Removing also works under **Settings → Apps → Installed apps**. Your settings stay unless you switch on **Delete settings too?**.
 
-**Coming from version 1.0 (`install.ps1`)?** Just start the new setup. It recognises the old installation, offers **Update to 1.1.0** and keeps your `config.ini` (a checked backup goes to `C:\ProgramData\IcueAuraBridge\backups`).
+**Coming from version 1.0 (`install.ps1`)?** Just start the new setup. It recognises the old installation, offers **Update to 1.2.0** and keeps your `config.ini` (a checked backup goes to `C:\ProgramData\IcueAuraBridge\backups`).
 
 </details>
 

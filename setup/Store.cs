@@ -7,10 +7,10 @@ using System.Text;
 
 namespace IcueAuraBridge.Setup
 {
-    // The bridge's settings (config.ini, read by the bridge when iCUE starts) plus the start menu choice.
+    // The bridge's settings (config.ini, read by the bridge when iCUE starts) plus the shortcut choices.
     class Options
     {
-        public bool Motherboard = true, Gpu = true, Smoothing = true, GpuAllowUnlisted, StartMenu = true;
+        public bool Motherboard = true, Gpu = true, Smoothing = true, GpuAllowUnlisted, StartMenu = true, Desktop = true;
         public readonly SortedDictionary<int, int> Argb = new SortedDictionary<int, int>();
 
         public int ArgbLeds(int header)
@@ -21,7 +21,7 @@ namespace IcueAuraBridge.Setup
 
         public Options Clone()
         {
-            var copy = new Options { Motherboard = Motherboard, Gpu = Gpu, Smoothing = Smoothing, GpuAllowUnlisted = GpuAllowUnlisted, StartMenu = StartMenu };
+            var copy = new Options { Motherboard = Motherboard, Gpu = Gpu, Smoothing = Smoothing, GpuAllowUnlisted = GpuAllowUnlisted, StartMenu = StartMenu, Desktop = Desktop };
             foreach (var kv in Argb) copy.Argb[kv.Key] = kv.Value;
             return copy;
         }
@@ -32,6 +32,8 @@ namespace IcueAuraBridge.Setup
             var o = new Options();
             // New installs and the old script install (no setup exe yet) get the entry; later the user's choice stays.
             o.StartMenu = !File.Exists(Paths.InstalledExe) || File.Exists(Paths.StartMenuLink);
+            // Desktop icon: on unless the user already chose (journal "desktop") and the icon is gone (turned off or deleted).
+            o.Desktop = !File.Exists(Paths.InstalledExe) || File.Exists(Paths.DesktopLink) || !Journal.Read().Any(e => e[0] == "desktop");
             if (!File.Exists(Paths.ConfigFile)) return o;
             string[] lines;
             try { lines = File.ReadAllLines(Paths.ConfigFile, Encoding.UTF8); }
@@ -95,7 +97,7 @@ namespace IcueAuraBridge.Setup
         {
             var argb = string.Join(",", Argb.Select(kv => kv.Key + ":" + kv.Value).ToArray());
             return "--mb " + N(Motherboard) + " --gpu " + N(Gpu) + " --smooth " + N(Smoothing) + " --unlisted " + N(GpuAllowUnlisted) +
-                   " --startmenu " + N(StartMenu) + (argb.Length > 0 ? " --argb " + argb : "");
+                   " --startmenu " + N(StartMenu) + " --desktop " + N(Desktop) + (argb.Length > 0 ? " --argb " + argb : "");
         }
 
         static string N(bool b) { return b ? "1" : "0"; }
@@ -111,6 +113,7 @@ namespace IcueAuraBridge.Setup
                 else if (a == "--smooth") o.Smoothing = v == "1";
                 else if (a == "--unlisted") o.GpuAllowUnlisted = v == "1";
                 else if (a == "--startmenu") o.StartMenu = v == "1";
+                else if (a == "--desktop") o.Desktop = v == "1";
                 else if (a == "--argb")
                     foreach (string pair in v.Split(','))
                     {

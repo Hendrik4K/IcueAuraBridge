@@ -24,6 +24,8 @@ namespace IcueAuraBridge.Setup
         public static readonly Color Ok = Color.FromArgb(76, 217, 100);
         public static readonly Color Warn = Color.FromArgb(255, 176, 32);
         public static readonly Color Bad = Color.FromArgb(255, 92, 92);
+        public static readonly Color Danger = Color.FromArgb(206, 58, 58);
+        public static readonly Color DangerHi = Color.FromArgb(228, 76, 76);
 
         public static float Scale = 1f;
         public static int S(float v) { return (int)Math.Round(v * Scale); }
@@ -71,87 +73,13 @@ namespace IcueAuraBridge.Setup
 
     enum Mark { None, Ok, Warn, Bad, Busy, Pending }
 
-    // Drawn pictures: app icon (bridge over a row of LEDs), status marks, flags.
+    // Pictures: the app icon (logo.ico, embedded by build.ps1), drawn status marks, flags.
     static class Art
     {
-        static readonly Color[] LedColors =
+        public static Icon MakeIcon(int size)
         {
-            Color.FromArgb(255, 70, 70), Color.FromArgb(255, 160, 40), Color.FromArgb(80, 220, 100),
-            Color.FromArgb(40, 190, 255), Color.FromArgb(160, 100, 255)
-        };
-
-        // A yellow bridge arch with a deck, and coloured LED dots underneath.
-        public static Bitmap AppIcon(int size, bool on)
-        {
-            var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
-            using (var g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                using (var bg = new SolidBrush(Theme.Card))
-                using (var path = Theme.Round(new RectangleF(0.5f, 0.5f, size - 1, size - 1), size * 0.22f))
-                    g.FillPath(bg, path);
-                Color yellow = on ? Theme.Accent : Color.FromArgb(120, 124, 132);
-                float w = Math.Max(1.6f, size * 0.085f);
-                using (var pen = new Pen(yellow, w) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawArc(pen, size * 0.20f, size * 0.24f, size * 0.60f, size * 0.60f, 180, 180);
-                    g.DrawLine(pen, size * 0.13f, size * 0.54f, size * 0.87f, size * 0.54f);
-                    if (size >= 32)
-                        for (int i = 1; i <= 3; i++)
-                        {
-                            float x = size * (0.20f + 0.15f * i);
-                            double dx = (x - size * 0.5f) / (size * 0.30f);
-                            float top = size * 0.54f - (float)(Math.Sqrt(Math.Max(0, 1 - dx * dx)) * size * 0.30f);
-                            using (var thin = new Pen(yellow, w * 0.45f)) g.DrawLine(thin, x, top + w * 0.5f, x, size * 0.54f);
-                        }
-                }
-                int n = size >= 24 ? 5 : 3;
-                float d = size * (n == 5 ? 0.10f : 0.14f), y = size * 0.70f;
-                for (int i = 0; i < n; i++)
-                {
-                    float x = size * 0.18f + (size * 0.64f - d) * i / (n - 1);
-                    Color c = on ? LedColors[n == 5 ? i : i * 2] : Color.FromArgb(90, 94, 102);
-                    using (var b = new SolidBrush(c)) g.FillEllipse(b, x, y, d, d);
-                }
-            }
-            return bmp;
-        }
-
-        [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr handle);
-        public static Icon MakeIcon(int size, bool on)
-        {
-            using (var bmp = AppIcon(size, on))
-            {
-                IntPtr h = bmp.GetHicon();
-                var icon = (Icon)Icon.FromHandle(h).Clone();
-                DestroyIcon(h);
-                return icon;
-            }
-        }
-
-        // Multi-size .ico with PNG entries (used by build.ps1 for the exe icon).
-        public static void WriteIco(string path)
-        {
-            int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 256 };
-            var pngs = new List<byte[]>();
-            foreach (int s in sizes)
-                using (var bmp = AppIcon(s, true))
-                using (var ms = new MemoryStream()) { bmp.Save(ms, ImageFormat.Png); pngs.Add(ms.ToArray()); }
-            using (var fs = File.Create(path))
-            using (var w = new BinaryWriter(fs))
-            {
-                w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
-                int offset = 6 + 16 * sizes.Length;
-                for (int i = 0; i < sizes.Length; i++)
-                {
-                    w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i])); w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
-                    w.Write((byte)0); w.Write((byte)0); w.Write((short)1); w.Write((short)32);
-                    w.Write(pngs[i].Length); w.Write(offset);
-                    offset += pngs[i].Length;
-                }
-                foreach (var p in pngs) w.Write(p);
-            }
+            using (var s = typeof(Art).Assembly.GetManifestResourceStream("logo.ico"))
+                return s == null ? SystemIcons.Application : new Icon(s, size, size);
         }
 
         public static void DrawMark(Graphics g, RectangleF r, Mark m, float spin)
@@ -247,7 +175,7 @@ namespace IcueAuraBridge.Setup
     class Btn : DrawnControl
     {
         public bool Primary;
-        public string Sub;   // optional second line
+        public bool Danger;  // red, for "Remove"
         public Btn(string text, bool primary)
         {
             Text = text; Primary = primary; Cursor = Cursors.Hand; TabStop = true;
@@ -266,25 +194,17 @@ namespace IcueAuraBridge.Setup
             var g = e.Graphics;
             g.Clear(ParentBack);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Color fill = !Enabled ? Theme.Card : Primary ? (down ? Theme.Accent : hover ? Theme.AccentHi : Theme.Accent) : (hover ? Theme.CardHi : Theme.Card);
-            Color text = !Enabled ? Theme.Muted : Primary ? Theme.OnAccent : Theme.Fore;
+            Color fill = !Enabled ? Theme.Card : Danger ? (hover && !down ? Theme.DangerHi : Theme.Danger)
+                : Primary ? (down ? Theme.Accent : hover ? Theme.AccentHi : Theme.Accent) : (hover ? Theme.CardHi : Theme.Card);
+            Color text = !Enabled ? Theme.Muted : Danger ? Color.White : Primary ? Theme.OnAccent : Theme.Fore;
             using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.S(8)))
             {
                 using (var b = new SolidBrush(fill)) g.FillPath(b, p);
-                if (!Primary || !Enabled)
+                if ((!Primary && !Danger) || !Enabled)
                     using (var pen = new Pen(Focused ? Theme.Accent : Theme.Line)) g.DrawPath(pen, p);
             }
-            var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis;
-            if (string.IsNullOrEmpty(Sub))
-                TextRenderer.DrawText(g, Text, Theme.Font(10, true), ClientRectangle, text, flags);
-            else
-            {
-                var top = new Rectangle(Theme.S(14), Theme.S(8), Width - Theme.S(28), Height / 2 - Theme.S(6));
-                var bottom = new Rectangle(Theme.S(14), Height / 2, Width - Theme.S(28), Height / 2 - Theme.S(8));
-                var lf = TextFormatFlags.Left | TextFormatFlags.Bottom | TextFormatFlags.EndEllipsis;
-                TextRenderer.DrawText(g, Text, Theme.Font(10.5f, true), top, text, lf);
-                TextRenderer.DrawText(g, Sub, Theme.Font(9, false), bottom, Primary ? Color.FromArgb(70, 60, 0) : Theme.Muted, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
-            }
+            TextRenderer.DrawText(g, Text, Theme.Font(10, true), ClientRectangle, text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -405,7 +325,7 @@ namespace IcueAuraBridge.Setup
         }
     }
 
-    // DE/EN flags in the header.
+    // DE/EN flags, top right.
     class Flags : DrawnControl
     {
         public event Action<string> Picked;
@@ -435,30 +355,225 @@ namespace IcueAuraBridge.Setup
         static string Text_Lang { get { return L.Lang; } }
     }
 
-    // Header used by app and setup: icon, name, one sentence, flags.
-    class Header : DrawnControl
+    // Small square icon button next to the flags: "report" (grey triangle with "!") or "refresh" (round arrow, spins while busy).
+    class IconBtn : DrawnControl
     {
-        public readonly Flags Flags = new Flags();
-        public Header()
+        public readonly string Kind;
+        float spin;
+        readonly Timer spinner = new Timer { Interval = 30 };
+        public IconBtn(string kind)
         {
-            Height = Theme.S(64);
-            Controls.Add(Flags);
+            Kind = kind; Cursor = Cursors.Hand; TabStop = true;
+            Size = new Size(Theme.S(28), Theme.S(24));
+            spinner.Tick += delegate { spin = (spin + 14) % 360; Invalidate(); };
         }
-        protected override void OnResize(EventArgs e)
+        public bool Spinning
         {
-            base.OnResize(e);
-            Flags.Location = new Point(Width - Flags.Width, Theme.S(6));
+            get { return spinner.Enabled; }
+            set { if (value) spinner.Start(); else { spinner.Stop(); spin = 0; } Invalidate(); }
         }
+        protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) OnClick(EventArgs.Empty); base.OnKeyUp(e); }
+        protected override void Dispose(bool disposing) { if (disposing) spinner.Dispose(); base.Dispose(disposing); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(ParentBack);
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            using (var icon = Art.AppIcon(Theme.S(48), true)) g.DrawImage(icon, 0, Theme.S(4));
-            int x = Theme.S(62);
-            TextRenderer.DrawText(g, Paths.AppName, Theme.Font(15, true), new Point(x, Theme.S(4)), Theme.Fore, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, L.T("tagline"), Theme.Font(9.5f, false),
-                new Rectangle(x, Theme.S(36), Width - x - Flags.Width - Theme.S(8), Theme.S(24)), Theme.Muted, TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (hover || Focused)
+                using (var p = Theme.Round(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), Theme.S(6)))
+                using (var b = new SolidBrush(Theme.CardHi)) g.FillPath(b, p);
+            float cx = Width / 2f, cy = Height / 2f, s = Theme.S(8);
+            if (Kind == "report")
+            {
+                var tri = new[] { new PointF(cx, cy - s), new PointF(cx + s * 1.1f, cy + s * 0.85f), new PointF(cx - s * 1.1f, cy + s * 0.85f) };
+                using (var b = new SolidBrush(hover ? Color.FromArgb(150, 155, 164) : Color.FromArgb(112, 117, 126)))
+                using (var pen = new Pen(b, Theme.S(2.5f)) { LineJoin = LineJoin.Round })
+                {
+                    g.FillPolygon(b, tri);
+                    g.DrawPolygon(pen, tri);
+                }
+                using (var pen = new Pen(Color.White, Theme.S(1.9f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                {
+                    g.DrawLine(pen, cx, cy - s * 0.42f, cx, cy + s * 0.22f);
+                    g.DrawLine(pen, cx, cy + s * 0.58f, cx, cy + s * 0.6f);
+                }
+            }
+            else
+            {
+                Color c = hover || Spinning ? Theme.Fore : Theme.Muted;
+                float r = s * 0.8f, start = -60 + spin;
+                using (var pen = new Pen(c, Theme.S(1.9f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawArc(pen, cx - r, cy - r, 2 * r, 2 * r, start, 290);
+                // arrow head at the end of the arc, pointing along it
+                double a = (start + 290) * Math.PI / 180;
+                var tip = new PointF(cx + (float)Math.Cos(a) * r, cy + (float)Math.Sin(a) * r);
+                double t = a + Math.PI / 2;               // direction of travel (clockwise)
+                float h = Theme.S(4.5f);
+                var p1 = new PointF(tip.X + (float)(Math.Cos(t) * h), tip.Y + (float)(Math.Sin(t) * h));
+                var p2 = new PointF(tip.X + (float)(Math.Cos(a) * h * 0.9 - Math.Cos(t) * h * 0.35), tip.Y + (float)(Math.Sin(a) * h * 0.9 - Math.Sin(t) * h * 0.35));
+                var p3 = new PointF(tip.X - (float)(Math.Cos(a) * h * 0.9 + Math.Cos(t) * h * 0.35), tip.Y - (float)(Math.Sin(a) * h * 0.9 + Math.Sin(t) * h * 0.35));
+                using (var b = new SolidBrush(c)) g.FillPolygon(b, new[] { p1, p2, p3 });
+            }
+        }
+    }
+
+    // A list of check lines (mark, title, detail) in a fixed-height box. It scrolls with the mouse wheel and softly fades
+    // out at the edge where more lines are hidden. New or busy lines are scrolled into view, so the newest one sits at the bottom.
+    class RowList : DrawnControl
+    {
+        public class Item
+        {
+            public Mark Mark;
+            public string Title = "", Detail = "", Link;
+            public Action LinkClick;
+            internal int Top, Height;
+        }
+
+        public readonly List<Item> Items = new List<Item>();
+        float scroll, target, spin;
+        readonly Timer anim = new Timer { Interval = 15 };
+        readonly Timer spinner = new Timer { Interval = 30 };
+
+        public RowList()
+        {
+            TabStop = false;
+            anim.Tick += delegate
+            {
+                scroll += (target - scroll) * 0.2f;
+                if (Math.Abs(target - scroll) < 0.5f) { scroll = target; anim.Stop(); }
+                Invalidate();
+            };
+            spinner.Tick += delegate { spin = (spin + 12) % 360; Invalidate(); };
+        }
+
+        static Font TitleFont { get { return Theme.Font(10, true); } }
+        static Font DetailFont { get { return Theme.Font(9, false); } }
+        static int Gap { get { return Theme.S(8); } }
+        static int TextLeft { get { return Theme.S(32); } }
+        static int Fade { get { return Theme.S(26); } }
+
+        // Height for n lines that each have a one-line detail.
+        public static int HeightFor(int n)
+        {
+            int row = TextRenderer.MeasureText("Ag", TitleFont, Size.Empty, TextFormatFlags.NoPadding).Height + Theme.S(2)
+                    + TextRenderer.MeasureText("Ag", DetailFont, Size.Empty, TextFormatFlags.NoPadding).Height + Theme.S(8);
+            return n * row + (n - 1) * Gap;
+        }
+
+        public Item Add(Mark m, string title, string detail, bool reveal = true)
+        {
+            var it = new Item();
+            Items.Add(it);
+            Set(it, m, title, detail, reveal);
+            return it;
+        }
+
+        public void Set(Item it, Mark m, string title, string detail, bool reveal = true)
+        {
+            it.Mark = m; it.Title = title ?? ""; it.Detail = detail ?? "";
+            Relayout();
+            if (reveal) Reveal(it);
+            if (Items.Exists(i => i.Mark == Mark.Busy)) spinner.Start(); else spinner.Stop();
+            Invalidate();
+        }
+
+        int ContentHeight { get { return Items.Count == 0 ? 0 : Items[Items.Count - 1].Top + Items[Items.Count - 1].Height; } }
+        float MaxScroll { get { return Math.Max(0, ContentHeight - Height); } }
+
+        void Relayout()
+        {
+            int w = Math.Max(10, Width - TextLeft), top = 0;
+            foreach (var it in Items)
+            {
+                int h = Theme.TextHeight(it.Title, TitleFont, w);
+                if (it.Detail.Length > 0) h += Theme.S(2) + Theme.TextHeight(it.Detail, DetailFont, w);
+                if (it.Link != null) h += Theme.S(22);
+                it.Top = top; it.Height = Math.Max(Theme.S(24), h + Theme.S(8));
+                top += it.Height + Gap;
+            }
+        }
+
+        // Scrolls just enough to show the line completely (a line below the view ends up at the bottom).
+        public void Reveal(Item it)
+        {
+            float t = target;
+            if (it.Top + it.Height > t + Height) t = it.Top + it.Height - Height;
+            if (it.Top < t) t = it.Top;
+            ScrollTo(t);
+        }
+
+        void ScrollTo(float t)
+        {
+            target = Math.Max(0, Math.Min(MaxScroll, t));
+            if (!IsHandleCreated || !Visible) { scroll = target; return; }
+            anim.Start();
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); Relayout(); ScrollTo(target); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); if (MaxScroll > 0 && !Focused) Focus(); }
+        protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); ScrollTo(target - e.Delta / 120f * Theme.S(40)); }
+        protected override void Dispose(bool disposing) { if (disposing) { anim.Dispose(); spinner.Dispose(); } base.Dispose(disposing); }
+
+        Rectangle LinkRect(Item it)
+        {
+            int w = TextRenderer.MeasureText(it.Link, DetailFont, Size.Empty, TextFormatFlags.NoPadding).Width + Theme.S(4);
+            return new Rectangle(TextLeft, it.Top + it.Height - Theme.S(8) - Theme.S(20) - (int)scroll, w, Theme.S(20));
+        }
+
+        Item LinkAt(Point p) { return Items.Find(i => i.Link != null && LinkRect(i).Contains(p)); }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = LinkAt(e.Location) != null ? Cursors.Hand : Cursors.Default;
+            Invalidate();
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            var it = LinkAt(e.Location);
+            if (it != null && it.LinkClick != null) it.LinkClick();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(ParentBack);
+            int w = Width - TextLeft, off = (int)Math.Round(scroll);
+            Point mouse = PointToClient(MousePosition);
+            foreach (var it in Items)
+            {
+                int y = it.Top - off;
+                if (y + it.Height < 0 || y > Height) continue;
+                Art.DrawMark(g, new RectangleF(Theme.S(2), y + Theme.S(3), Theme.S(18), Theme.S(18)), it.Mark, spin);
+                int th = Theme.TextHeight(it.Title, TitleFont, w);
+                TextRenderer.DrawText(g, it.Title, TitleFont, new Rectangle(TextLeft, y + Theme.S(2), w, th), it.Mark == Mark.Pending ? Theme.Muted : Theme.Fore,
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                if (it.Detail.Length > 0)
+                    TextRenderer.DrawText(g, it.Detail, DetailFont, new Rectangle(TextLeft, y + Theme.S(4) + th, w, it.Height), Theme.Muted,
+                        TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                if (it.Link != null)
+                {
+                    var r = LinkRect(it);
+                    bool hot = hover && r.Contains(mouse);
+                    using (var f = new Font(DetailFont, hot ? FontStyle.Underline : FontStyle.Regular))
+                        TextRenderer.DrawText(g, it.Link, f, new Point(r.X + Theme.S(2), r.Y + Theme.S(3)), hot ? Theme.AccentHi : Theme.Accent, TextFormatFlags.NoPadding);
+                }
+            }
+            // soft edges where more lines are hidden
+            g.SmoothingMode = SmoothingMode.None;
+            float above = Math.Min(1, scroll / Fade), below = Math.Min(1, (MaxScroll - scroll) / Fade);
+            if (above > 0.01f) FadeEdge(g, new Rectangle(0, 0, Width, Fade), above, true);
+            if (below > 0.01f) FadeEdge(g, new Rectangle(0, Height - Fade, Width, Fade), below, false);
+        }
+
+        void FadeEdge(Graphics g, Rectangle r, float strength, bool top)
+        {
+            Color solid = Color.FromArgb((int)(255 * strength), ParentBack), clear = Color.FromArgb(0, ParentBack);
+            var band = new Rectangle(r.X, r.Y - 1, r.Width, r.Height + 2);
+            using (var b = new LinearGradientBrush(band, top ? solid : clear, top ? clear : solid, LinearGradientMode.Vertical))
+                g.FillRectangle(b, r);
         }
     }
 
@@ -602,7 +717,7 @@ namespace IcueAuraBridge.Setup
             Text = Paths.AppName;
             BackColor = Theme.Bg; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
             StartPosition = FormStartPosition.CenterParent; ShowInTaskbar = false;
-            Icon = Art.MakeIcon(32, true);
+            Icon = Art.MakeIcon(32);
             int w = Theme.S(380), pad = Theme.S(20);
             var p = new Para(text) { Width = w - 2 * pad, Left = pad, Top = pad, Color = Theme.Fore, TextFont = Theme.Font(10, false) };
             p.Fit();

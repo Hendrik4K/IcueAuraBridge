@@ -3,27 +3,27 @@
 (function () {
   const LANG = new URLSearchParams(location.search).get('lang') === 'de' ? 'de' : 'en';
   const TXT = {
-    en: { label: 'IcueAuraBridge-Setup', dl: 'Downloads', done: '163 KB • Done', busy: 'KB of 163 KB' },
-    de: { label: 'IcueAuraBridge-Setup', dl: 'Downloads', done: '163 KB • Fertig', busy: 'KB von 163 KB' }
+    en: { label: 'IcueAuraBridge-Setup', dl: 'Downloads', done: '335 KB • Done', busy: 'KB of 335 KB', size: 335 },
+    de: { label: 'IcueAuraBridge-Setup', dl: 'Downloads', done: '335 KB • Fertig', busy: 'KB von 335 KB', size: 335 }
   }[LANG];
-  const SCALE = 0.76;                      // setup window size in the GIF
+  const SCALE = 1;                         // setup window size in the GIF
   const $ = id => document.getElementById(id);
   const screen = $('screen');
 
-  // ---- setup window images (prep2.py): all the same size, so the window never jumps ----
-  const WIN = window.WIN[LANG], WW = 562 * SCALE, WH = 823 * SCALE;
+  // ---- setup window frames (prep.py): filmed at WIN.fps, all the same size ----
+  const WIN = window.WIN[LANG], WW = WIN.w * SCALE, WH = WIN.h * SCALE, STEP = 1 / WIN.fps;
   const imgs = [];
   function addImg(src) {
     const im = new Image(); im.src = src; im.style.width = WW + 'px'; im.style.height = WH + 'px';
     $('setup').appendChild(im); imgs.push(im); return imgs.length - 1;
   }
-  const checkImgs = WIN.check.map(addImg);                 // 0..6: rows tick one by one, 7: finished page
+  const checkImgs = WIN.check.map(addImg);                 // rows tick one by one, the last one is the finished page
   const runImgs = WIN.run.map(addImg);
   const doneImg = addImg(WIN.done);
+  if (LANG === 'de') $('dlButton').src = '../docs/badges/download-windows-de.svg';
   $('setupLabel').textContent = TXT.label; $('dlTitle').textContent = TXT.dl;
 
   // ---- timing (seconds) ----
-  const CHECK_STEP = 0.28;
   const T = {
     toGh: [0.5, 1.9], dbl1: 2.0, browser: 2.35,
     toAsset: [3.0, 4.4], click2: 4.5, dl: [4.6, 5.6],
@@ -31,12 +31,9 @@
     shrink: [7.45, 8.25],                  // full-screen desktop shrinks to the left, the PC slides in
     toSetup: [7.35, 8.75], dbl2: 8.85, setupIn: 9.1
   };
-  T.checked = T.setupIn + 7 * CHECK_STEP;  // finished check page
+  T.checked = T.setupIn + checkImgs.length * STEP;   // finished check page
   T.toQuick = [T.checked + 0.25, T.checked + 1.55]; T.click4 = T.toQuick[1] + 0.1; T.runAt = T.click4 + 0.25;
-  const slots = runImgs.map((_, i, a) => i === a.length - 1 ? 1.6 : 0.55);   // the last busy state is the long wait for iCUE
-  const runStart = [];
-  let acc = T.runAt; slots.forEach(d => { runStart.push(acc); acc += d; });
-  const DONE = acc;                       // "Up and running." appears; everything joins the colour cycle
+  const DONE = T.runAt + runImgs.length * STEP;   // "Up and running." appears; everything joins the colour cycle
   Object.assign(T, { toDone: [DONE + 1.6, DONE + 2.7], click5: DONE + 2.8, closeS: DONE + 2.85, grow: [DONE + 3.0, DONE + 3.8], home: [DONE + 3.0, DONE + 4.2] });
   const END = DONE + 4.7;
   window.SETUP_AT = T.runAt; window.OFF_AT = DONE - 0.7; window.SYNC_AT = DONE; window.DURATION = END;
@@ -73,7 +70,7 @@
 
   // Fixed targets, measured once in the full-screen layout with the browser shown.
   layout(0); $('browser').style.display = 'block'; $('browser').style.transform = '';
-  const GH = center($('gh').querySelector('svg')), ASSET = center($('asset'), 60), CLOSE = center($('browser').querySelector('.close'));
+  const GH = center($('gh').querySelector('svg')), ASSET = center($('dlButton')), CLOSE = center($('browser').querySelector('.close'));
   const SICON = center($('setupIcon').querySelector('img'));
   const START = [700, 230];
 
@@ -96,26 +93,26 @@
     const dp = prog(t, T.dl[0], T.dl[1]);
     $('dlpop').style.opacity = t < T.dl[0] ? 0 : t < T.toClose[0] ? ease(prog(t, T.dl[0], T.dl[0] + 0.2)) : 1 - ease(prog(t, T.toClose[0], T.toClose[0] + 0.3));
     $('dlbar').style.width = (dp * 100) + '%';
-    $('dlst').textContent = dp < 1 ? Math.round(dp * 163) + ' ' + TXT.busy : TXT.done;
-    $('asset').classList.toggle('hot', t > T.toAsset[1] - 0.1 && t < T.dl[1]);
+    $('dlst').textContent = dp < 1 ? Math.round(dp * TXT.size) + ' ' + TXT.busy : TXT.done;
+    $('dlButton').classList.toggle('hot', t > T.toAsset[1] - 0.1 && t < T.dl[1]);
     $('browser').querySelector('.close').classList.toggle('hot', t > T.toClose[1] - 0.1 && t < T.closeB);
 
     // setup window: check page (ticking), then the run, then "Done" closes it
     let idx = -1;
-    if (t >= T.setupIn) idx = checkImgs[Math.min(7, Math.floor((t - T.setupIn) / CHECK_STEP))];
-    if (t >= T.runAt) { idx = runImgs[0]; runStart.forEach((st, i) => { if (t >= st) idx = runImgs[i]; }); }
+    if (t >= T.setupIn) idx = checkImgs[Math.min(checkImgs.length - 1, Math.floor((t - T.setupIn) / STEP))];
+    if (t >= T.runAt) idx = runImgs[Math.min(runImgs.length - 1, Math.floor((t - T.runAt) / STEP))];
     if (t >= DONE) idx = doneImg;
     imgs.forEach((im, i) => { im.style.display = i === idx ? 'block' : 'none'; });
-    const su = $('setup'), sLeft = Math.round((752 - WW) / 2 + 40);
+    const su = $('setup'), sLeft = Math.round((752 - WW) / 2 + 40), sTop = Math.round((688 - WH) / 2);
     if (idx >= 0 && t < T.closeS + 0.25) {
-      su.style.width = WW + 'px'; su.style.height = WH + 'px'; su.style.left = sLeft + 'px'; su.style.top = '10px';
+      su.style.width = WW + 'px'; su.style.height = WH + 'px'; su.style.left = sLeft + 'px'; su.style.top = sTop + 'px';
       const inn = ease(prog(t, T.setupIn, T.setupIn + 0.25)), out = ease(prog(t, T.closeS, T.closeS + 0.2));
       show(su, inn * (1 - out), 0.94 + 0.06 * inn - 0.04 * out);
     } else su.style.opacity = 0;
 
     // cursor
-    const quick = [sLeft + 283 * SCALE + 30, 10 + 719 * SCALE];
-    const fertig = [sLeft + 482 * SCALE, 10 + (399 + WIN.doneShift) * SCALE];
+    const quick = [sLeft + WIN.quick[0] * SCALE, sTop + WIN.quick[1] * SCALE];
+    const fertig = [sLeft + WIN.fertig[0] * SCALE, sTop + WIN.fertig[1] * SCALE];
     const legs = [
       [T.toGh, START, GH, 0.22, 0.4], [T.toAsset, GH, ASSET, -0.16, 1.7], [T.toClose, ASSET, CLOSE, 0.12, 2.6],
       [T.toSetup, CLOSE, SICON, -0.12, 0.9], [T.toQuick, SICON, quick, 0.18, 2.1], [T.toDone, quick, fertig, -0.2, 1.2],
