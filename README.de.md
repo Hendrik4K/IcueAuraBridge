@@ -106,6 +106,17 @@ Passt nur eins von beiden, ist das okay: Die Bridge nimmt, was sie findet.
 </details>
 
 <details>
+<summary><b>🧩 Zusammen mit CapellixQuiet</b></summary>
+
+Hast du einen Corsair-ELITE-CAPELLIX-Kühler, macht [CapellixQuiet](https://github.com/Hendrik4K/CapellixQuiet) seine Pumpe in „Leise“ leiser. Sind beide installiert, erscheinen sie zusammen als **„RGB & Kühlung“**: ein Fenster, ein Tray-Symbol und ein Desktop-Symbol (das Puzzle).
+
+- Die Karte **ASUS-RGB** zeigt, ob iCUE die Bridge geladen hat und welche Geräte sie gefunden hat. **Ändern / Reparieren** öffnet dieses Setup.
+- Das Setup legt dann kein eigenes Desktop-Symbol mehr an. Im Startmenü bleibt **IcueAuraBridge** wie gewohnt.
+- Beide bleiben eigene Programme: Jedes lässt sich einzeln installieren, aktualisieren und entfernen.
+
+</details>
+
+<details>
 <summary><b>⚙️ Einstellungen und Fehlersuche</b></summary>
 
 **Einstellungen:** Startmenü → **IcueAuraBridge** → **Ändern**: Mainboard und Grafikkarte an oder aus, LED-Anzahl je ARGB-Header (die Hardware kann sie nicht melden, also zählst du die LEDs am Streifen bzw. an den Lüftern) und weiche Übergänge. Das Setup sichert die alte Datei, schreibt die neue und startet iCUE neu.

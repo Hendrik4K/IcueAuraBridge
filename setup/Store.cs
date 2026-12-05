@@ -33,7 +33,7 @@ namespace IcueAuraBridge.Setup
             // New installs and the old script install (no setup exe yet) get the entry; later the user's choice stays.
             o.StartMenu = !File.Exists(Paths.InstalledExe) || File.Exists(Paths.StartMenuLink);
             // Desktop icon: on unless the user already chose (journal "desktop") and the icon is gone (turned off or deleted).
-            o.Desktop = !File.Exists(Paths.InstalledExe) || File.Exists(Paths.DesktopLink) || !Journal.Read().Any(e => e[0] == "desktop");
+            o.Desktop = !File.Exists(Paths.InstalledExe) || File.Exists(Paths.DesktopLink) || Paths.HubLink != null || !Journal.Read().Any(e => e[0] == "desktop");
             if (!File.Exists(Paths.ConfigFile)) return o;
             string[] lines;
             try { lines = File.ReadAllLines(Paths.ConfigFile, Encoding.UTF8); }

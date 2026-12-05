@@ -106,6 +106,17 @@ If only one of the two matches, that's fine: the bridge uses whatever it finds.
 </details>
 
 <details>
+<summary><b>🧩 Together with CapellixQuiet</b></summary>
+
+If you have a Corsair ELITE CAPELLIX cooler, [CapellixQuiet](https://github.com/Hendrik4K/CapellixQuiet) makes its pump quieter in "Quiet". With both installed, they appear together as **"RGB & Cooling"**: one window, one tray icon and one desktop icon (the puzzle).
+
+- The **ASUS RGB** card shows whether iCUE loaded the bridge and which devices it found. **Change / Repair** opens this setup.
+- This setup then makes no desktop icon of its own. **IcueAuraBridge** stays in the start menu as usual.
+- Both stay separate programs: each can be installed, updated and removed on its own.
+
+</details>
+
+<details>
 <summary><b>⚙️ Settings and troubleshooting</b></summary>
 
 **Settings:** start menu → **IcueAuraBridge** → **Change**: mainboard and graphics card on or off, LED count per ARGB header (the hardware can't report it, so count the LEDs on the strip or fans) and smoothing. The setup backs up the old file, writes the new one and restarts iCUE.

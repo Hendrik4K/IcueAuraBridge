@@ -50,6 +50,22 @@ namespace IcueAuraBridge.Setup
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), AppName + ".lnk"); }
         }
 
+        // CapellixQuiet's shared desktop icon: with both installed, one puzzle icon "RGB & Kühlung" opens both.
+        public static string HubLink
+        {
+            get
+            {
+                string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                foreach (string n in new[] { "RGB & Kühlung", "RGB & Cooling" })
+                {
+                    string p = Path.Combine(desk, n + ".lnk");
+                    if (File.Exists(p)) return p;
+                }
+                return null;
+            }
+        }
+        public const string HubEventName = "Hendrik4K.CapellixQuiet.Hub";
+
         public static string Self { get { return Assembly.GetExecutingAssembly().Location; } }
 
         public static bool IsInstalledCopy

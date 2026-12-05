@@ -230,8 +230,10 @@ namespace IcueAuraBridge.Setup
         public static string SetShortcuts(Options o)
         {
             SetLink(Paths.StartMenuLink, o.StartMenu);
-            SetLink(Paths.DesktopLink, o.Desktop);
+            // With CapellixQuiet installed too, its puzzle icon "RGB & Kühlung" opens both, so no second icon.
+            SetLink(Paths.DesktopLink, o.Desktop && Paths.HubLink == null);
             Journal.Add("desktop", o.Desktop ? "1" : "0");
+            RingHub();
             var on = new List<string>();
             if (o.StartMenu) on.Add(L.T("link_startmenu"));
             if (o.Desktop) on.Add(L.T("link_desktop"));
@@ -288,6 +290,18 @@ namespace IcueAuraBridge.Setup
                 if (File.Exists(f[1])) File.Delete(f[1]);
             if (File.Exists(Paths.StartMenuLink)) File.Delete(Paths.StartMenuLink);
             if (File.Exists(Paths.DesktopLink)) File.Delete(Paths.DesktopLink);
+            RingHub();
+        }
+
+        // Tells a running CapellixQuiet to look again, so its icon and window follow right away.
+        public static void RingHub()
+        {
+            try
+            {
+                System.Threading.EventWaitHandle ev;
+                if (System.Threading.EventWaitHandle.TryOpenExisting(Paths.HubEventName, out ev)) { ev.Set(); ev.Dispose(); }
+            }
+            catch (Exception e) { Log.Write("CapellixQuiet not told: " + e.Message); }
         }
 
         public static void RemoveData()
