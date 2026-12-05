@@ -10,6 +10,8 @@ iCUE already ships an ASUS plugin, but it expects Armoury Crate running in the b
 
 **⬇ [Download for Windows](https://github.com/Hendrik4K/IcueAuraBridge/releases/latest)** (free, GPL-2.0)
 
+<p align="center"><img src="docs/setup-demo-en.gif" width="820" alt="Setup demo: download IcueAuraBridge-Setup.exe from GitHub, run the quick setup, and the ASUS mainboard and graphics card join the same colour cycle as the Corsair pump and RAM"></p>
+
 > **Beta.** Tested so far with ROG STRIX B550-F GAMING + ASUS TUF RTX 3070 Ti. Reports from other boards and cards are very welcome: just open an issue with your `bridge.log`.
 
 <details>

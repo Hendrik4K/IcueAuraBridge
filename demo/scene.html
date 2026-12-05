@@ -1,0 +1,206 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0c0d10; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden; font-family: "Segoe UI", sans-serif; }
+  /* left: the screen */
+  #screen { position: absolute; left: 16px; top: 16px; width: 752px; height: 688px; border-radius: 10px; overflow: hidden;
+            background: #8a8fe0; box-shadow: 0 0 0 1px #2a2d33; }
+  #wall { position: absolute; inset: -12px; background: url(wallpaper.webp) 45% 50% / auto 112% no-repeat; filter: blur(2.5px); }
+  .icon { position: absolute; width: 96px; text-align: center; color: #fff; font-size: 13px; text-shadow: 0 1px 3px #000; z-index: 2; }
+  .icon svg { width: 64px; height: 64px; display: block; margin: 0 auto 6px; background: #fff; border-radius: 50%; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45)); }
+  #taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: rgba(22,24,30,.92); border-top: 1px solid #2c3038; z-index: 3; }
+  #start { position: absolute; left: 50%; top: 11px; margin-left: -11px; width: 22px; height: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  #start i { background: #cfd6e2; border-radius: 2px; }
+  #clock { position: absolute; right: 14px; top: 6px; color: #e6e8ec; font-size: 12px; text-align: right; line-height: 16px; }
+  #cursor { position: absolute; width: 22px; height: 30px; z-index: 10; }
+
+  .icon .sel { position: absolute; inset: -4px 6px -2px 6px; border-radius: 6px; background: rgba(120,170,255,.28); border: 1px solid rgba(160,200,255,.55); opacity: 0; z-index: -1; }
+  .icon img { width: 64px; height: 64px; display: block; margin: 0 auto 6px; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45)); }
+  #setupIcon { opacity: 0; }
+  #browser { position: absolute; left: 40px; top: 22px; width: 1200px; height: 626px; background: #0d1117; border-radius: 8px; overflow: hidden;
+             box-shadow: 0 12px 40px rgba(0,0,0,.55), 0 0 0 1px #30363d; z-index: 5; opacity: 0; transform-origin: 70px 310px; font-size: 12px; color: #e6edf3; }
+  .bbar { height: 34px; background: #1f2229; display: flex; align-items: flex-end; padding-left: 8px; position: relative; }
+  .tab { height: 28px; width: 230px; background: #2b2f37; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 7px; padding: 0 10px; font-size: 11.5px; color: #e6e8ec; }
+  .tab svg { width: 14px; height: 14px; }
+  .wbtns { position: absolute; right: 0; top: 0; display: flex; }
+  .wbtns span { width: 42px; height: 30px; display: flex; align-items: center; justify-content: center; color: #c9ccd2; font-size: 13px; }
+  .wbtns .close.hot { background: #c42b1c; color: #fff; }
+  .addr { height: 38px; background: #2b2f37; display: flex; align-items: center; padding: 0 12px; gap: 10px; color: #aeb4bd; }
+  .addr .field { flex: 1; height: 26px; border-radius: 13px; background: #1b1e24; display: flex; align-items: center; padding: 0 12px; color: #e6e8ec; font-size: 12px; }
+  .addr .field b { color: #8b929c; font-weight: 400; }
+  .dlbtn { width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+  .ghhead { height: 50px; background: #010409; border-bottom: 1px solid #30363d; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 14px; }
+  .ghhead svg { width: 28px; height: 28px; }
+  .ghhead .owner { color: #e6edf3; } .ghhead .repo { font-weight: 600; }
+  .pill { border: 1px solid #3d444d; border-radius: 12px; padding: 1px 8px; font-size: 11px; color: #9198a1; }
+  .ghtabs { height: 38px; background: #010409; border-bottom: 1px solid #30363d; display: flex; gap: 20px; padding: 0 16px; align-items: flex-end; font-size: 12.5px; color: #9198a1; }
+  .ghtabs span { padding-bottom: 9px; } .ghtabs .on { color: #e6edf3; border-bottom: 2px solid #f78166; font-weight: 600; }
+  .ghbody { position: absolute; left: 0; right: 0; top: 162px; bottom: 0; padding: 18px 16px; display: flex; gap: 18px; }
+  .readme { flex: 1; border: 1px solid #30363d; border-radius: 6px; overflow: hidden; }
+  .readme .rh { height: 34px; border-bottom: 1px solid #30363d; display: flex; align-items: center; padding: 0 12px; font-weight: 600; font-size: 12px; }
+  .readme .rb { padding: 14px 16px; }
+  .readme h1 { margin: 0 0 10px; font-size: 21px; font-weight: 600; border-bottom: 1px solid #30363d; padding-bottom: 6px; }
+  .readme img { width: 100%; max-width: 720px; border-radius: 4px; display: block; }
+  .line { height: 8px; border-radius: 4px; background: #21262d; margin-top: 10px; }
+  .side { width: 280px; font-size: 12px; }
+  .side h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; } .side p { color: #c9d1d9; margin: 0 0 16px; line-height: 1.45; }
+  .side .sep { border-top: 1px solid #30363d; margin: 0 0 14px; }
+  .rel { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+  .rel .tagi { color: #3fb950; font-size: 14px; line-height: 16px; }
+  .rel b { display: block; font-weight: 600; } .latest { display: inline-block; margin-top: 3px; border: 1px solid #238636; color: #3fb950; border-radius: 12px; padding: 0 7px; font-size: 11px; }
+  .asset { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border: 1px solid #30363d; border-radius: 6px; color: #4493f8; }
+  .asset.hot { background: #161b22; text-decoration: underline; }
+  .asset small { margin-left: auto; color: #9198a1; text-decoration: none; }
+  #dlpop { position: absolute; right: 10px; top: 74px; width: 270px; background: #2b2f37; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 12px; opacity: 0; z-index: 6; }
+  #dlpop .t { font-weight: 600; margin-bottom: 10px; font-size: 12.5px; }
+  #dlpop .row { display: flex; gap: 10px; align-items: center; }
+  #dlpop img { width: 30px; height: 30px; }
+  #dlpop .bar { height: 4px; border-radius: 2px; background: #444a55; margin-top: 6px; overflow: hidden; } #dlpop .bar i { display: block; height: 100%; width: 0; background: #4c9bff; }
+  #dlpop .st { color: #aeb4bd; font-size: 11px; margin-top: 4px; }
+  #setup { position: absolute; z-index: 5; opacity: 0; transform-origin: 50% 40%; box-shadow: 0 14px 44px rgba(0,0,0,.6); border-radius: 8px; overflow: hidden; }
+  #setup img { display: none; position: absolute; left: 0; top: 0; }
+  #ripple { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid rgba(255,255,255,.9); opacity: 0; z-index: 9; }
+  #fade { position: absolute; inset: 0; background: #0c0d10; opacity: 0; z-index: 20; pointer-events: none; }
+  /* right: the PC */
+  #pc { position: absolute; left: 784px; top: 16px; width: 480px; height: 688px; opacity: 0; }
+  #cursor path { transition: none; }
+</style></head>
+<body><div id="stage">
+  <div id="screen">
+    <div id="wall"></div>
+    <div class="icon" id="gh" style="left: 36px; top: 290px;"><div class="sel"></div>
+      <svg viewBox="0 0 16 16"><path fill="#1b1f24" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub
+    </div>
+
+    <div class="icon" id="setupIcon" style="left: 36px; top: 410px;"><div class="sel"></div><img src="shots/app-icon.png"><span id="setupLabel">IcueAuraBridge-Setup</span></div>
+    <div id="browser">
+      <div class="bbar"><div class="tab"><svg style="width:14px;height:14px" viewBox="0 0 16 16"><path fill="#e6edf3" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg> Hendrik4K/IcueAuraBridge</div><div class="wbtns"><span>&#8211;</span><span>&#9633;</span><span class="close">&#10005;</span></div></div>
+      <div class="addr"><span>&#8592;</span><span>&#8594;</span><span>&#8635;</span><div class="field">github.com<b>/Hendrik4K/IcueAuraBridge</b></div><div class="dlbtn" id="dlbtn">&#11015;</div></div>
+      <div class="ghhead"><svg style="width:28px;height:28px" viewBox="0 0 16 16"><path fill="#e6edf3" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span><span class="owner">Hendrik4K</span> / <span class="repo">IcueAuraBridge</span></span><span class="pill">Public</span></div>
+      <div class="ghtabs"><span class="on">&lt;&gt; Code</span><span>Issues</span><span>Pull requests</span><span>Actions</span><span>Releases</span></div>
+      <div class="ghbody">
+        <div class="readme"><div class="rh">README</div><div class="rb"><h1>IcueAuraBridge</h1><img src="shots/readme-hero.png"><div class="line" style="width:92%"></div><div class="line" style="width:78%"></div><div class="line" style="width:85%"></div></div></div>
+        <div class="side">
+          <h3>About</h3><p id="about">ASUS lighting in iCUE, without Armoury Crate.</p>
+          <div class="sep"></div>
+          <h3>Releases <span class="pill">2</span></h3>
+          <div class="rel"><span class="tagi">&#9873;</span><span><b>IcueAuraBridge 1.1.0</b><span class="latest">Latest</span></span></div>
+          <div class="asset" id="asset">&#11015; IcueAuraBridge-Setup.exe <small>163 KB</small></div>
+        </div>
+      </div>
+      <div id="dlpop"><div class="t" id="dlTitle">Downloads</div><div class="row"><img src="shots/app-icon.png"><div style="flex:1"><div>IcueAuraBridge-Setup.exe</div><div class="bar"><i id="dlbar"></i></div><div class="st" id="dlst"></div></div></div></div>
+    </div>
+    <div id="setup"></div>
+    <div id="ripple"></div>
+    <div id="taskbar"><div id="start"><i></i><i></i><i></i><i></i></div><div id="clock">12:00<br>05.12.2026</div></div>
+    <svg id="cursor" viewBox="0 0 22 30" style="left: 420px; top: 180px;"><path d="M2 2 L2 24 L8 18.5 L12 27.5 L15.5 26 L11.6 17.2 L19 17.2 Z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </div>
+
+  <div id="fade"></div>
+  <svg id="pc" viewBox="0 0 480 688">
+    <defs>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+      <filter id="glowS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+      <linearGradient id="pcb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d2024"/><stop offset="1" stop-color="#141619"/></linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3e45"/><stop offset="1" stop-color="#202328"/></linearGradient>
+      <linearGradient id="gpuBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2e34"/><stop offset="1" stop-color="#16181b"/></linearGradient>
+    </defs>
+    <!-- case -->
+    <rect x="4" y="4" width="472" height="680" rx="14" fill="#0a0b0d" stroke="#2a2d33" stroke-width="2"/>
+    <!-- radiator on top, as wide as the board -->
+    <rect x="44" y="22" width="380" height="30" rx="4" fill="#15171b" stroke="#272a30"/>
+    <g stroke="#23262b" stroke-width="2"><line x1="54" y1="30" x2="414" y2="30"/><line x1="54" y1="37" x2="414" y2="37"/><line x1="54" y1="44" x2="414" y2="44"/></g>
+    <!-- mainboard -->
+    <rect x="44" y="70" width="380" height="440" rx="4" fill="url(#pcb)" stroke="#2b2e33"/>
+    <!-- I/O shroud with light zone 1 -->
+    <path d="M44 74 L120 74 L120 250 L92 278 L44 278 Z" fill="url(#metal)" stroke="#33373d"/>
+    <g class="mb">
+      <path d="M112 90 L112 244 L90 266" fill="none" stroke="currentColor" stroke-width="5" filter="url(#glow)"/>
+      <path d="M112 90 L112 244 L90 266" fill="none" stroke="currentColor" stroke-width="3"/>
+    </g>
+    <!-- VRM heatsink -->
+    <rect x="132" y="80" width="150" height="30" rx="3" fill="url(#metal)" stroke="#33373d"/>
+    <!-- tubes from pump to the left end of the radiator -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M186 146 C 150 120, 92 96, 70 52" stroke="#3b3f47" stroke-width="14"/><path d="M186 146 C 150 120, 92 96, 70 52" stroke="#17191c" stroke-width="10"/>
+      <path d="M204 136 C 178 104, 118 84, 100 52" stroke="#3b3f47" stroke-width="14"/><path d="M204 136 C 178 104, 118 84, 100 52" stroke="#17191c" stroke-width="10"/>
+    </g>
+    <!-- pump block -->
+    <circle cx="216" cy="186" r="54" fill="#191b1f" stroke="#2e3238" stroke-width="2"/>
+    <g class="corsair">
+      <circle cx="216" cy="186" r="44" fill="none" stroke="currentColor" stroke-width="8" filter="url(#glow)"/>
+      <circle cx="216" cy="186" r="44" fill="none" stroke="currentColor" stroke-width="5"/>
+      <circle cx="216" cy="186" r="24" fill="currentColor" opacity=".55" filter="url(#glowS)"/>
+    </g>
+    <circle cx="216" cy="186" r="34" fill="#111316"/>
+    <circle cx="216" cy="186" r="14" fill="none" stroke="#3a3f46" stroke-width="2"/>
+    <!-- RAM, lit over the whole length -->
+    <g fill="#1e2125" stroke="#2f3338">
+      <rect x="306" y="92" width="11" height="176"/><rect x="324" y="92" width="11" height="176"/>
+      <rect x="342" y="92" width="11" height="176"/><rect x="360" y="92" width="11" height="176"/>
+    </g>
+    <g class="corsair" fill="currentColor">
+      <rect x="300" y="88" width="77" height="182" filter="url(#glow)" opacity=".55"/>
+      <rect x="309" y="95" width="5" height="170"/><rect x="327" y="95" width="5" height="170"/>
+      <rect x="345" y="95" width="5" height="170"/><rect x="363" y="95" width="5" height="170"/>
+    </g>
+    <!-- 24 pin + PCIe slots -->
+    <rect x="392" y="140" width="18" height="70" rx="2" fill="#16181b" stroke="#2f3338"/>
+    <rect x="70" y="300" width="300" height="8" rx="2" fill="#2a2d33"/>
+    <rect x="70" y="420" width="300" height="8" rx="2" fill="#2a2d33"/>
+    <rect x="70" y="466" width="300" height="8" rx="2" fill="#2a2d33"/>
+    <!-- M.2 heatsink -->
+    <rect x="132" y="250" width="150" height="22" rx="3" fill="url(#metal)" stroke="#33373d"/>
+    <!-- chipset heatsink with light zone 2 -->
+    <path d="M318 410 L420 410 L420 506 L300 506 L300 428 Z" fill="url(#metal)" stroke="#33373d"/>
+    <g class="mb">
+      <path d="M312 496 L330 418 L414 418" fill="none" stroke="currentColor" stroke-width="5" filter="url(#glow)"/>
+      <path d="M312 496 L330 418 L414 418" fill="none" stroke="currentColor" stroke-width="3"/>
+    </g>
+    <!-- GPU -->
+    <path d="M40 316 L462 316 L466 322 L466 398 L40 398 Z" fill="url(#gpuBody)" stroke="#34383f"/>
+    <path d="M60 330 L140 330 L160 384 L60 384 Z" fill="#202328" stroke="#30343a"/>
+    <path d="M170 330 L290 330 L272 384 L188 384 Z" fill="#202328" stroke="#30343a"/>
+    <path d="M300 384 L320 330 L450 330 L450 384 Z" fill="#202328" stroke="#30343a"/>
+    <g class="gpu" fill="none" stroke="currentColor">
+      <g stroke-width="5" filter="url(#glow)">
+        <path d="M60 330 L140 330 L160 384 L60 384 Z"/><path d="M170 330 L290 330 L272 384 L188 384 Z"/><path d="M300 384 L320 330 L450 330 L450 384 Z"/>
+      </g>
+      <g stroke-width="2.5">
+        <path d="M60 330 L140 330 L160 384 L60 384 Z"/><path d="M170 330 L290 330 L272 384 L188 384 Z"/><path d="M300 384 L320 330 L450 330 L450 384 Z"/>
+      </g>
+    </g>
+    <rect x="40" y="398" width="426" height="5" fill="#2b2e34"/>
+    <!-- PSU shroud -->
+    <rect x="12" y="560" width="456" height="116" rx="4" fill="#101114" stroke="#22252a"/>
+    <g fill="#1a1c20"><rect x="40" y="590" width="120" height="4" rx="2"/><rect x="40" y="600" width="120" height="4" rx="2"/><rect x="40" y="610" width="120" height="4" rx="2"/></g>
+  </svg>
+</div>
+<script src="shots/win.js"></script>
+<script src="timeline.js"></script>
+<script>
+// lights(t): pump and RAM (Corsair) run the colour cycle, mainboard and graphics card pulse red.
+// From SETUP_AT everything pulses red, from OFF_AT everything is dark, from SYNC_AT all run the same cycle.
+window.SYNC_AT = window.SYNC_AT || 4; window.SETUP_AT = window.SETUP_AT || 2; window.OFF_AT = window.OFF_AT || 3.3;
+function hueAt(t) { return (t * 90) % 360; }
+function pulse(t) { const p = t % 1; return p < 0.08 ? p / 0.08 : p < 0.5 ? 1 : p < 0.6 ? 1 - (p - 0.5) / 0.1 : 0; }
+window.lightColor = t => 'hsl(' + hueAt(t).toFixed(1) + ',100%,56%)';
+window.lights = function (t) {
+  const c = lightColor(t), red = '#ff1a1a', blink = (0.08 + 0.92 * pulse(t)).toFixed(3);
+  const on = Math.min(1, (t - SYNC_AT) / 0.4).toFixed(3);
+  document.querySelectorAll('.corsair').forEach(g => {
+    if (t < SETUP_AT) { g.style.color = c; g.style.opacity = 1; }
+    else if (t < OFF_AT) { g.style.color = red; g.style.opacity = blink; }
+    else if (t < SYNC_AT) g.style.opacity = 0.04;
+    else { g.style.color = c; g.style.opacity = on; }
+  });
+  document.querySelectorAll('.mb, .gpu').forEach(g => {
+    if (t < OFF_AT) { g.style.color = red; g.style.opacity = blink; }
+    else if (t < SYNC_AT) g.style.opacity = 0.04;
+    else { g.style.color = c; g.style.opacity = on; }
+  });
+};
+</script>
+</body></html>
