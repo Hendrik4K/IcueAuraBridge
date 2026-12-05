@@ -17,7 +17,10 @@
     const im = new Image(); im.src = src; im.style.width = WW + 'px'; im.style.height = WH + 'px';
     $('setup').appendChild(im); imgs.push(im); return imgs.length - 1;
   }
-  const checkImgs = WIN.check.map(addImg);                 // rows tick one by one, the last one is the finished page
+  // the wizard: welcome, check (rows tick one by one), setup type (quick), install steps, finish page
+  const welcomeImg = addImg(WIN.welcome);
+  const checkImgs = WIN.check.map(addImg);
+  const chooseImg = addImg(WIN.choose);
   const runImgs = WIN.run.map(addImg);
   const doneImg = addImg(WIN.done);
   if (LANG === 'de') $('dlButton').src = '../docs/badges/download-windows-de.svg';
@@ -31,10 +34,13 @@
     shrink: [7.45, 8.25],                  // full-screen desktop shrinks to the left, the PC slides in
     toSetup: [7.35, 8.75], dbl2: 8.85, setupIn: 9.1
   };
-  T.checked = T.setupIn + checkImgs.length * STEP;   // finished check page
-  T.toQuick = [T.checked + 0.25, T.checked + 1.55]; T.click4 = T.toQuick[1] + 0.1; T.runAt = T.click4 + 0.25;
+  // "Next >" on the welcome page, "Next >" once the check is done, "Install" on the setup type page
+  T.toNext = [T.setupIn + 0.35, T.setupIn + 1.45]; T.click1 = T.setupIn + 1.6; T.checkAt = T.click1 + 0.12;
+  T.checked = T.checkAt + checkImgs.length * STEP;   // finished check page
+  T.click2 = T.checked + 0.55; T.chooseAt = T.click2 + 0.12;
+  T.toInstall = [T.chooseAt + 0.5, T.chooseAt + 0.9]; T.click3 = T.chooseAt + 2.3; T.runAt = T.click3 + 0.15;
   const DONE = T.runAt + runImgs.length * STEP;   // "Up and running." appears; everything joins the colour cycle
-  Object.assign(T, { toDone: [DONE + 1.6, DONE + 2.7], click5: DONE + 2.8, closeS: DONE + 2.85, grow: [DONE + 3.0, DONE + 3.8], home: [DONE + 3.0, DONE + 4.2] });
+  Object.assign(T, { toDone: [DONE + 1.8, DONE + 2.5], click5: DONE + 2.8, closeS: DONE + 2.85, grow: [DONE + 3.0, DONE + 3.8], home: [DONE + 3.0, DONE + 4.2] });
   const END = DONE + 4.7;
   window.SETUP_AT = T.runAt; window.OFF_AT = DONE - 0.7; window.SYNC_AT = DONE; window.DURATION = END;
 
@@ -97,9 +103,11 @@
     $('dlButton').classList.toggle('hot', t > T.toAsset[1] - 0.1 && t < T.dl[1]);
     $('browser').querySelector('.close').classList.toggle('hot', t > T.toClose[1] - 0.1 && t < T.closeB);
 
-    // setup window: check page (ticking), then the run, then "Done" closes it
+    // setup window: welcome, check page (ticking), setup type, the run, then "Finish" closes it
     let idx = -1;
-    if (t >= T.setupIn) idx = checkImgs[Math.min(checkImgs.length - 1, Math.floor((t - T.setupIn) / STEP))];
+    if (t >= T.setupIn) idx = welcomeImg;
+    if (t >= T.checkAt) idx = checkImgs[Math.min(checkImgs.length - 1, Math.floor((t - T.checkAt) / STEP))];
+    if (t >= T.chooseAt) idx = chooseImg;
     if (t >= T.runAt) idx = runImgs[Math.min(runImgs.length - 1, Math.floor((t - T.runAt) / STEP))];
     if (t >= DONE) idx = doneImg;
     imgs.forEach((im, i) => { im.style.display = i === idx ? 'block' : 'none'; });
@@ -111,11 +119,13 @@
     } else su.style.opacity = 0;
 
     // cursor
-    const quick = [sLeft + WIN.quick[0] * SCALE, sTop + WIN.quick[1] * SCALE];
+    const next = [sLeft + WIN.next[0] * SCALE, sTop + WIN.next[1] * SCALE];
+    const install = [sLeft + WIN.install[0] * SCALE, sTop + WIN.install[1] * SCALE];
     const fertig = [sLeft + WIN.fertig[0] * SCALE, sTop + WIN.fertig[1] * SCALE];
     const legs = [
       [T.toGh, START, GH, 0.22, 0.4], [T.toAsset, GH, ASSET, -0.16, 1.7], [T.toClose, ASSET, CLOSE, 0.12, 2.6],
-      [T.toSetup, CLOSE, SICON, -0.12, 0.9], [T.toQuick, SICON, quick, 0.18, 2.1], [T.toDone, quick, fertig, -0.2, 1.2],
+      [T.toSetup, CLOSE, SICON, -0.12, 0.9], [T.toNext, SICON, next, 0.18, 2.1], [T.toInstall, next, install, 0.1, 0.5],
+      [T.toDone, install, fertig, -0.2, 1.2],
       [T.home, fertig, START, 0.15, 2.8]
     ];
     let pos = START;
@@ -136,7 +146,7 @@
     } else { arrow.setAttribute('stroke', '#000'); arrow.setAttribute('stroke-width', 1.6); c.style.filter = ''; }
 
     // click ripple
-    const clicks = [T.dbl1, T.dbl1 + 0.18, T.click2, T.click3, T.dbl2, T.dbl2 + 0.18, T.click4, T.click5];
+    const clicks = [T.dbl1, T.dbl1 + 0.18, T.click2, T.click3, T.dbl2, T.dbl2 + 0.18, T.click1, T.click2, T.click3, T.click5];
     let r = 0; clicks.forEach(ct => { const u = (t - ct) / 0.35; if (u >= 0 && u < 1) r = Math.max(r, 1 - u); });
     const rp = $('ripple'); rp.style.left = pos[0] + 'px'; rp.style.top = pos[1] + 'px'; rp.style.opacity = r; rp.style.transform = 'scale(' + (1.4 - r * 0.8) + ')';
     c.style.transform = r > 0.75 ? 'scale(0.9)' : '';

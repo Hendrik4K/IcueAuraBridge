@@ -9,18 +9,18 @@ using System.Windows.Forms;
 
 namespace IcueAuraBridge.Setup
 {
-    // Big mark with a title, for the done pages.
+    // Big mark with a title, for the finish pages.
     class Hero : DrawnControl
     {
         public Mark Mark;
         public string Title = "";
-        public Hero() { Height = Theme.S(52); }
+        public Hero() { Height = Theme.S(44); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.Clear(ParentBack);
-            Art.DrawMark(g, new RectangleF(0, Theme.S(4), Theme.S(40), Theme.S(40)), Mark, 0);
-            TextRenderer.DrawText(g, Title, Theme.Font(17, true), new Point(Theme.S(54), Theme.S(9)), Theme.Fore, TextFormatFlags.NoPadding);
+            Art.DrawMark(g, new RectangleF(0, Theme.S(6), Theme.S(30), Theme.S(30)), Mark, 0);
+            TextRenderer.DrawText(g, Title, Theme.Display(18), new Point(Theme.S(42), Theme.S(4)), Theme.Fore, TextFormatFlags.NoPadding);
         }
     }
 
@@ -45,17 +45,17 @@ namespace IcueAuraBridge.Setup
         { Title = title; NeedsState = needsState; Include = include; Resolve = resolve; }
     }
 
-    // The guided setup: check, choose (quick or customize), run, confirm.
-    // Started again (or from the start menu) it shows the status and offers change, repair/update, remove.
+    // The guided setup as a Windows 11 wizard (Inno Setup style): welcome, check, setup type, customize, install, finish.
+    // Started again (or from the start menu / desktop icon) it shows the status and offers change, repair/update, remove.
     // The pages run as the normal user; the actual work runs in an elevated copy (job != null).
-    // Layout: no header (the title bar has name, version and icon); title top left, icon buttons and flags top right,
-    // buttons in a bar at the bottom: main action yellow on the right, back/close on the left. The window keeps one size.
+    // Layout: welcome and finish pages have the picture column on the left; inner pages a header band with title,
+    // sentence and logo. At the bottom a grey footer: flags and small icons on the left, < Back / Next > / Cancel on the right.
     class SetupWindow : Form
     {
         readonly Flags flags = new Flags();
         readonly IconBtn reportBtn = new IconBtn("report"), refreshBtn = new IconBtn("refresh");
         readonly ToolTip tips = new ToolTip();
-        readonly List<Control> barLeft = new List<Control>(), barRight = new List<Control>(), barLinks = new List<Control>();
+        readonly List<Control> barRight = new List<Control>(), barLeft = new List<Control>(), barLinks = new List<Control>();
         readonly string mode;     // null = normal start, "remove" = Apps "Uninstall", or a page name from --page
         readonly string job;      // install, repair, change, update, remove: run straight away (elevated copy)
         readonly bool wipeArg;
@@ -63,19 +63,20 @@ namespace IcueAuraBridge.Setup
         volatile SystemState loaded;   // the check page reads the system in the background
         Options opts;
         Action page;
-        bool working, langPicked, deleteData, checkShown, showReport, showRefresh;
+        bool working, showFlags, langPicked, deleteData, checkShown, showReport, showRefresh, quickChosen = true;
         string reportContext = "";
         System.Windows.Forms.Timer checkTimer;
         RowList runList;
-        int y, checkRestY;
+        SidePanel side;
+        Btn nextBtn;
+        int y, cx, cw, checkRestY;
 
-        int W { get { return Theme.S(560); } }
-        int H { get { return Theme.S(540); } }        // fixed height, so the window doesn't jump between pages
-        int Pad { get { return Theme.S(24); } }
-        int Top0 { get { return Theme.S(20); } }
-        int Inner { get { return W - 2 * Pad; } }
-        int BarH { get { return Theme.S(40); } }
-        int BarTop { get { return H - Pad - BarH; } }
+        int W { get { return Theme.S(600); } }
+        int H { get { return Theme.S(484); } }        // fixed height, so the window doesn't jump between pages
+        int HeaderH { get { return Theme.S(64); } }
+        int FootH { get { return Theme.S(54); } }
+        int SideW { get { return Theme.S(164); } }
+        int ContentBottom { get { return H - FootH - Theme.S(18); } }
 
         static string T(string key) { return L.T(key); }
         static string F(string key, params object[] args) { return L.F(key, args); }
@@ -93,9 +94,8 @@ namespace IcueAuraBridge.Setup
             StartPosition = FormStartPosition.CenterScreen;
             AutoScaleMode = AutoScaleMode.None;
             Icon = Art.MakeIcon(32);
-            Controls.Add(flags);
-            Controls.Add(reportBtn);
-            Controls.Add(refreshBtn);
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+            foreach (Control c in new Control[] { flags, reportBtn, refreshBtn }) { c.BackColor = Theme.Footer; Controls.Add(c); }
             flags.Picked += lang =>
             {
                 langPicked = true;
@@ -110,15 +110,15 @@ namespace IcueAuraBridge.Setup
             Log.Write("Setup " + Paths.VersionText + " started" + (job != null ? " (job " + job + ")" : mode != null ? " (" + mode + ")" : "") +
                       " from " + Paths.Self + (Paths.IsAdmin ? " as admin" : ""));
 
-            bool checkFirst = job == null && (mode == "check" || (mode == null && !Installer.IsInstalled));
-            if (checkFirst) new Thread(() => { loaded = SystemState.Read(); }) { IsBackground = true }.Start();
+            bool wizard = job == null && (mode == "welcome" || mode == "check" || (mode == null && !Installer.IsInstalled));
+            if (wizard) new Thread(() => { loaded = SystemState.Read(); }) { IsBackground = true }.Start();
             else state = SystemState.Read();
 
             if (job != null)
             {
                 opts = jobOptions;
                 langPicked = true;
-                ShowPage(() => AddTitle(T("busy")));
+                ShowPage(() => Header(T("busy"), ""));
                 Shown += delegate
                 {
                     if (job == "remove") RunRemove(wipeArg);
@@ -126,14 +126,25 @@ namespace IcueAuraBridge.Setup
                 };
             }
             else if (mode == "remove") ShowPage(RemovePage);
-            else if (checkFirst) ShowPage(CheckPage);
+            else if (mode == "check") ShowPage(CheckPage);
+            else if (wizard) ShowPage(WelcomePage);
+            else if (mode == "choose") { opts = FreshOptions(); checkShown = true; ShowPage(ChoosePage); }
             else if (mode == "customize") { opts = FreshOptions(); ShowPage(() => CustomizePage("install")); }
             else if (mode == "done") ShowPage(() => DonePage(state.Bridge, null));
-            else if (mode == "run") { opts = FreshOptions(); ShowPage(() => AddTitle(T("busy"))); Shown += delegate { PreviewRun(); }; }
+            else if (mode == "run") { opts = FreshOptions(); ShowPage(() => Header(T("busy"), "")); Shown += delegate { PreviewRun(); }; }
             else ShowPage(MaintenancePage);
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.DarkTitle(this); }
+
+        // The grey footer with a line above it.
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            int fy = ClientSize.Height - FootH;
+            using (var b = new SolidBrush(Theme.Footer)) e.Graphics.FillRectangle(b, 0, fy, ClientSize.Width, FootH);
+            using (var pen = new Pen(Theme.Line)) e.Graphics.DrawLine(pen, 0, fy, ClientSize.Width, fy);
+        }
 
         Options FreshOptions()
         {
@@ -156,104 +167,151 @@ namespace IcueAuraBridge.Setup
             SuspendLayout();
             foreach (Control c in Controls.Cast<Control>().ToList())
                 if (c != flags && c != reportBtn && c != refreshBtn) { Controls.Remove(c); c.Dispose(); }
-            barLeft.Clear(); barRight.Clear(); barLinks.Clear();
-            runList = null;
+            barRight.Clear(); barLeft.Clear(); barLinks.Clear();
+            showFlags = false;
+            runList = null; side = null; nextBtn = null;
             reportContext = "";
             ShowIcons(false, false);
-            y = Top0;
+            cx = Theme.S(32); cw = W - 2 * cx; y = Theme.S(24);
             p();
             FitPage();
             ResumeLayout();
+            Invalidate();
+            if (nextBtn != null && nextBtn.Enabled) nextBtn.Focus();
         }
 
-        // Window height: the fixed one, unless a page really needs more. Then the bar goes to the bottom.
+        // Inner page: header band with title, sentence and logo.
+        void Header(string title, string sub)
+        {
+            var h = new HeaderBand { Title = title, Sub = sub };
+            Controls.Add(h);
+            h.SetBounds(0, 0, W, HeaderH);
+            cx = Theme.S(32); cw = W - 2 * cx;
+            y = HeaderH + Theme.S(18);
+        }
+
+        // Welcome or finish page: picture column on the left, text on the right.
+        void Side()
+        {
+            side = new SidePanel();
+            Controls.Add(side);
+            side.SetBounds(0, 0, SideW, H - FootH);
+            cx = SideW + Theme.S(26); cw = W - cx - Theme.S(26);
+            y = Theme.S(30);
+        }
+
+        // Window height: the fixed one, unless a page really needs more.
         void FitPage()
         {
-            bool bar = barLeft.Count + barRight.Count > 0;
-            int need = y + (bar ? Theme.S(16) + BarH + Pad : Pad - Theme.S(8));
+            int need = y + Theme.S(18) + FootH;
             ClientSize = new Size(W, Math.Max(H, need));
-            LayoutTop();
-            LayoutBar();
+            if (side != null) side.Height = ClientSize.Height - FootH;
+            LayoutFooter();
         }
 
         void ShowIcons(bool report, bool refresh)
         {
             showReport = report; showRefresh = refresh;
             reportBtn.Visible = report; refreshBtn.Visible = refresh;
-            LayoutTop();
+            LayoutFooter();
         }
 
-        void LayoutTop()
+        // Footer. Right: the main buttons, the first one added sits in the corner. Left: on a first page the flags,
+        // otherwise "Cancel"; then icon buttons and links. On pages with the picture column the left group sits centred below it.
+        void LayoutFooter()
         {
-            flags.Location = new Point(W - Pad - flags.Width, Top0 + Theme.S(2));
-            int x = flags.Left - Theme.S(12);
-            if (showReport) { x -= reportBtn.Width; reportBtn.Location = new Point(x, Top0); x -= Theme.S(4); }
-            if (showRefresh) { x -= refreshBtn.Width; refreshBtn.Location = new Point(x, Top0); }
+            int fy = ClientSize.Height - FootH;
+            flags.Visible = showFlags;
+            var left = new List<Control>();
+            if (showFlags) left.Add(flags);
+            left.AddRange(barLeft);
+            if (showReport) left.Add(reportBtn);
+            if (showRefresh) left.Add(refreshBtn);
+            left.AddRange(barLinks);
+            int gap = Theme.S(10), total = left.Sum(c => c.Width) + gap * Math.Max(0, left.Count - 1);
+            int x = side != null ? Math.Max(Theme.S(8), (SideW - total) / 2) : Theme.S(16);
+            foreach (var c in left) { c.Location = new Point(x, fy + (FootH - c.Height) / 2); x = c.Right + gap; }
             tips.SetToolTip(reportBtn, T("report"));
             tips.SetToolTip(refreshBtn, T("check_updates"));
+            int bx = W - Theme.S(16);
+            foreach (var c in barRight)
+            {
+                bx -= c.Width;
+                c.Location = new Point(bx, fy + (FootH - c.Height) / 2);
+                bx -= Theme.S(8);
+            }
         }
 
-        // Bottom bar: right-hand buttons from the right edge inwards (the first is the rightmost), left-hand ones from the left.
-        Btn BarBtn(bool right, string text, bool primary, EventHandler click)
+        Btn BarBtn(string text, bool primary, Action click, bool left = false)
         {
-            var b = new Btn(text, primary);
-            b.Width = Math.Max(Theme.S(110), TextRenderer.MeasureText(text, Theme.Font(10, true)).Width + Theme.S(36));
-            b.Height = BarH;
+            var b = new Btn(text, primary) { BackColor = Theme.Footer };
+            b.Width = Math.Max(Theme.S(92), TextRenderer.MeasureText(text, Theme.Font(9.5f, false)).Width + Theme.S(28));
             Controls.Add(b);
-            b.Click += click;
-            (right ? barRight : barLeft).Add(b);
+            b.Click += delegate { click(); };
+            (left ? barLeft : barRight).Add(b);
             return b;
         }
 
-        // Small links stacked left of the right-hand buttons.
         void BarLink(string text, Action click)
         {
-            var l = new LinkBtn(text);
+            var l = new LinkBtn(text) { BackColor = Theme.Footer };
             Controls.Add(l);
             l.Click += delegate { click(); };
             barLinks.Add(l);
         }
 
-        void LayoutBar()
+        void ClearBar()
         {
-            int by = ClientSize.Height - Pad - BarH, x = W - Pad;
-            foreach (var c in barRight) { x -= c.Width; c.Location = new Point(x, by); x -= Theme.S(10); }
-            int ly = by + (BarH - barLinks.Count * Theme.S(19)) / 2 - Theme.S(2);
-            foreach (var l in barLinks) { l.Location = new Point(x - Theme.S(6) - l.Width, ly); ly += Theme.S(19); }
-            x = Pad;
-            foreach (var c in barLeft) { c.Location = new Point(x, by); x += c.Width + Theme.S(10); }
+            foreach (var c in barRight.Concat(barLeft)) { Controls.Remove(c); c.Dispose(); }
+            barRight.Clear(); barLeft.Clear();
+        }
+
+        // The wizard buttons. First page (back == null): [Cancel] [Next >] in the corner.
+        // Later pages: [Cancel] left, [< Back] [Next >] in the corner. cancel == null leaves out Cancel.
+        // The flags are only on the welcome page; after that the left side is free for Cancel, icons and links.
+        Btn Nav(Action back, string nextText, Action next, string cancel)
+        {
+            nextBtn = BarBtn(nextText, true, next);
+            if (back != null) BarBtn(T("back_btn"), false, back);
+            if (cancel != null) BarBtn(cancel, false, () => Close(), back != null);
+            return nextBtn;
         }
 
         Para AddPara(string text, Font font, Color color, int gapAfter)
         {
             var p = new Para(text) { TextFont = font, Color = color };
             Controls.Add(p);
-            p.SetBounds(Pad, y, Inner, 10);
+            p.SetBounds(cx, y, cw, 10);
             p.Fit();
             y = p.Bottom + gapAfter;
             return p;
         }
 
-        // Page title, top left; the icon buttons and flags sit to its right.
-        Para AddTitle(string text)
+        void AddHint(string text) { AddPara(text, Theme.Font(9, false), Theme.Muted, Theme.S(8)); }
+
+        // A blue line at the bottom of the page, right above the buttons: something is about to happen (admin prompt).
+        void AddBottomNote(string text)
         {
-            var p = new Para(text) { TextFont = Theme.Font(13, true), Color = Theme.Fore };
+            var p = new Para(text) { TextFont = Theme.Font(9, false), Color = Theme.Accent };
             Controls.Add(p);
-            p.SetBounds(Pad, y, Inner - Theme.S(130), 10);
+            p.SetBounds(cx, 0, cw, 10);
             p.Fit();
-            y = p.Bottom + Theme.S(16);
-            return p;
+            p.Top = Math.Max(y, H - FootH - Theme.S(18) - p.Height);
+            y = p.Bottom;
         }
 
-        void AddHint(string text) { AddPara(text, Theme.Font(9, false), Theme.Muted, Theme.S(8)); }
+        void AddBullets(IEnumerable<string> lines)
+        {
+            foreach (string line in lines) AddPara("•  " + line, Theme.Font(9.5f, false), Theme.Muted, Theme.S(3));
+        }
 
         StatusRow AddRow(Mark m, string title, string detail)
         {
             var r = new StatusRow();
             Controls.Add(r);
-            r.SetBounds(Pad, y, Inner, 10);
+            r.SetBounds(cx, y, cw, 10);
             r.Set(m, title, detail);
-            y = r.Bottom + Theme.S(8);
+            y = r.Bottom + Theme.S(4);
             return r;
         }
 
@@ -261,37 +319,48 @@ namespace IcueAuraBridge.Setup
         {
             var h = new Hero { Mark = m, Title = title };
             Controls.Add(h);
-            h.SetBounds(Pad, y - Theme.S(6), Inner - Theme.S(130), Theme.S(52));
-            y = h.Bottom + Theme.S(18);
+            h.SetBounds(cx, y, cw, Theme.S(44));
+            y = h.Bottom + Theme.S(14);
             return h;
         }
 
-        Switch AddOption(string label, string hint, bool on, Action<bool> changed)
+        Tick AddTick(int left, int width, string label, string hint, bool on, Action<bool> changed)
         {
-            var sw = new Switch { On = on };
-            Controls.Add(sw);
-            sw.Location = new Point(Pad, y);
-            var p = new Para(label) { TextFont = Theme.Font(10, true), Color = Theme.Fore, Cursor = Cursors.Hand };
-            Controls.Add(p);
-            int left = Pad + sw.Width + Theme.S(12);
-            p.SetBounds(left, y + Theme.S(4), W - Pad - left, 10);
-            p.Fit();
-            int bottom = Math.Max(sw.Bottom, p.Bottom);
-            if (hint != null)
-            {
-                var h = new Para(hint) { TextFont = Theme.Font(9, false) };
-                Controls.Add(h);
-                h.SetBounds(left, p.Bottom + Theme.S(2), p.Width, 10);
-                h.Fit();
-                bottom = Math.Max(bottom, h.Bottom);
-            }
-            sw.Toggled += delegate { changed(sw.On); };
-            p.Click += delegate { sw.On = !sw.On; changed(sw.On); };
-            y = bottom + Theme.S(14);
-            return sw;
+            var t = new Tick(label, hint, on);
+            Controls.Add(t);
+            t.SetBounds(left, y, width, 10);
+            t.Fit();
+            t.Toggled += changed;
+            y = t.Bottom + Theme.S(10);
+            return t;
         }
 
-        // ---------- 1. check ----------
+        Choice AddChoice(List<Choice> group, string title, string desc, bool selected, Action picked)
+        {
+            var c = new Choice(title, desc) { Group = group, Selected = selected };
+            group.Add(c);
+            Controls.Add(c);
+            c.SetBounds(cx, y, cw, 10);
+            c.Fit();
+            c.Picked += delegate { picked(); };
+            y = c.Bottom + Theme.S(8);
+            return c;
+        }
+
+        // ---------- 1. welcome ----------
+
+        void WelcomePage()
+        {
+            Side();
+            AddPara(T("welcome_title"), Theme.Display(15), Theme.Fore, Theme.S(18));
+            AddPara(T("welcome_text"), Theme.Font(10, false), Theme.Fore, Theme.S(10));
+            AddPara(T("welcome_text2"), Theme.Font(10, false), Theme.Fore, Theme.S(10));
+            AddPara(T("welcome_next"), Theme.Font(10, false), Theme.Muted, Theme.S(10));
+            Nav(null, T("next"), () => ShowPage(CheckPage), T("cancel"));
+            showFlags = true;
+        }
+
+        // ---------- 2. check ----------
 
         bool Blocked
         {
@@ -357,18 +426,19 @@ namespace IcueAuraBridge.Setup
 
         const int CheckBusyMs = 380, CheckPauseMs = 90;
 
-        // The lines appear one after another: title with a spinner, then the result. Three lines are visible,
-        // the list scrolls so the newest is at the bottom. "Here's what will happen" and the buttons come last.
+        // The lines appear one after another: title with a spinner, then the result. "Next" works once all are done.
         void CheckPage()
         {
-            AddTitle(T("setup_title"));
+            Header(T("check_title"), T("check_sub"));
             var list = new RowList();
             Controls.Add(list);
-            list.SetBounds(Pad, y, Inner, RowList.HeightFor(3));
-            y = checkRestY = list.Bottom + Theme.S(20);
+            list.SetBounds(cx, y, cw, Math.Min(RowList.HeightFor(6), ContentBottom - y));
+            checkRestY = list.Bottom + Theme.S(12);
+            y = list.Bottom;
+            Nav(() => ShowPage(WelcomePage), T("next"), () => ShowPage(ChoosePage), T("cancel")).Enabled = false;
             var defs = CheckDefs();
 
-            if (checkShown)   // language switched: no second round of spinners
+            if (checkShown)   // language switched or back from the next page: no second round of spinners
             {
                 foreach (var d in defs)
                     if (d.Include == null || d.Include()) d.Resolve(list, list.Add(Mark.Busy, d.Title, ""));
@@ -415,86 +485,120 @@ namespace IcueAuraBridge.Setup
 
         void CheckRest()
         {
-            SuspendLayout();
-            y = checkRestY;
+            if (opts == null) opts = FreshOptions();
             if (Blocked)
             {
+                SuspendLayout();
+                y = checkRestY;
                 string why = !state.IcueInstalled ? "blocked_icue" : !state.AsusPlugin ? "blocked_plugin" : state.ComOther != null ? "blocked_com" : "blocked_hw";
                 AddPara(T(why), Theme.Font(10, true), Theme.Bad, Theme.S(8));
                 reportContext = "Setup check: " + why;
                 ShowIcons(true, false);
-                BarBtn(true, T("close"), true, delegate { Close(); });
+                FitPage();
+                ResumeLayout();
+                return;
             }
-            else
-            {
-                AddPara(T("what_happens"), Theme.Font(10, true), Theme.Fore, Theme.S(4));
-                foreach (string line in WhatHappens(opts)) AddPara("•  " + line, Theme.Font(9.5f, false), Theme.Muted, Theme.S(2));
-                BarBtn(true, T("quick"), true, delegate { Go("install", opts, false); });
-                BarBtn(false, T("customize"), false, delegate { ShowPage(() => CustomizePage("install")); });
-            }
-            FitPage();
-            ResumeLayout();
+            nextBtn.Enabled = true;
+            nextBtn.Focus();
         }
 
-        // ---------- 2. customize (also "Change") ----------
+        // ---------- 3. setup type: quick or customize ----------
+
+        void ChoosePage()
+        {
+            Header(T("choose_title"), T("choose_sub"));
+            var group = new List<Choice>();
+            AddChoice(group, T("quick"), T("quick_desc"), quickChosen, () => { quickChosen = true; ShowPage(ChoosePage); });
+            AddChoice(group, T("customize"), T("customize_desc"), !quickChosen, () => { quickChosen = false; ShowPage(ChoosePage); });
+            if (quickChosen)
+            {
+                y += Theme.S(6);
+                AddPara(T("what_happens"), Theme.Font(10, true), Theme.Fore, Theme.S(5));
+                AddBullets(WhatHappens(opts));
+            }
+            Nav(() => ShowPage(CheckPage), quickChosen ? T("install") : T("next"),
+                () => { if (quickChosen) Go("install", opts, false); else ShowPage(() => CustomizePage("install")); }, T("cancel"));
+        }
+
+        // ---------- 4. customize (also "Change") ----------
 
         void CustomizePage(string runMode)
         {
-            AddTitle(runMode == "change" ? T("change") : T("customize"));
+            Header(runMode == "change" ? T("change") : T("customize"), T("customize_sub"));
             var argb = new List<Stepper>();
-            var labels = new List<Para>();
+            int indent = cx + Theme.S(28), inner = cw - Theme.S(28);
 
             string board = state.AuraUsb ? (state.BoardName.Length > 0 ? state.BoardName : T("chk_board_unknown")) : T("opt_board_none");
-            AddOption(T("opt_board"), board, opts.Motherboard, on =>
+            bool argbShown = state.AuraUsb || opts.Argb.Count > 0;
+            int stepW = new Stepper().Width, boardTop = y;
+            var boardTick = AddTick(cx, argbShown ? cw - stepW - Theme.S(12) : cw, T("opt_board"), board, opts.Motherboard, on =>
             {
                 opts.Motherboard = on;
                 foreach (var s in argb) s.Enabled = on;
             });
 
-            if (state.AuraUsb || opts.Argb.Count > 0)
+            // ARGB header 1: the LED counter sits to the right of the mainboard line, its name and a short hint below.
+            // Further headers (rare) get a line each with the counter on the right.
+            if (argbShown)
             {
+                y -= Theme.S(4);
                 int headers = Math.Max(1, Math.Max(state.Bridge.ArgbHeaders, opts.Argb.Count > 0 ? opts.Argb.Keys.Max() : 0));
                 for (int h = 1; h <= headers; h++)
                 {
                     int header = h;
                     var st = new Stepper { Value = opts.ArgbLeds(h), Unit = "LEDs", Enabled = opts.Motherboard };
                     Controls.Add(st);
-                    int left = Pad + Theme.S(64);
-                    var lab = new Para(F("opt_argb", h)) { TextFont = Theme.Font(9.5f, true), Color = Theme.Fore };
-                    Controls.Add(lab);
-                    lab.SetBounds(left, y + Theme.S(8), Inner - st.Width - Theme.S(76), 10);
-                    lab.Fit();
-                    st.Location = new Point(W - Pad - st.Width, y);
                     st.Changed += delegate { opts.Argb[header] = st.Value; };
                     argb.Add(st);
-                    labels.Add(lab);
-                    y = Math.Max(st.Bottom, lab.Bottom) + Theme.S(6);
+                    var lab = new Para(F("opt_argb", h)) { TextFont = Theme.Font(9.5f, false), Color = Theme.Fore };
+                    Controls.Add(lab);
+                    lab.SetBounds(indent, 0, Theme.S(140), 10);
+                    lab.Fit();
+                    lab.Width = TextRenderer.MeasureText(lab.Text, lab.TextFont).Width + Theme.S(2);
+                    if (h == 1)
+                    {
+                        st.Location = new Point(cx + cw - st.Width, boardTop + Math.Max(0, (boardTick.Height - st.Height) / 2));
+                        lab.Top = y;
+                        var hint = new Para(T("opt_argb_hint")) { TextFont = Theme.Font(9, false) };
+                        Controls.Add(hint);
+                        int hx = lab.Right + Theme.S(10);
+                        hint.SetBounds(hx, y + Theme.S(1), cx + cw - hx, 10);
+                        hint.Fit();
+                        y = Math.Max(lab.Bottom, hint.Bottom) + Theme.S(4);
+                    }
+                    else
+                    {
+                        st.Location = new Point(cx + cw - st.Width, y);
+                        lab.Top = y + (st.Height - lab.Height) / 2;
+                        y = st.Bottom + Theme.S(4);
+                    }
                 }
-                var hint = new Para(T("opt_argb_hint")) { TextFont = Theme.Font(8.5f, false) };
-                Controls.Add(hint);
-                hint.SetBounds(Pad + Theme.S(64), y, Inner - Theme.S(64), 10);
-                hint.Fit();
-                y = hint.Bottom + Theme.S(16);
+                y += Theme.S(8);
             }
 
             var gpu = state.AsusGpu;
-            AddOption(T("opt_gpu"), gpu != null ? gpu.Name : T("chk_gpu_none"), opts.Gpu, on => opts.Gpu = on);
+            AddTick(cx, cw, T("opt_gpu"), gpu != null ? gpu.Name : T("chk_gpu_none"), opts.Gpu, on => opts.Gpu = on);
             if (gpu != null && !gpu.Known)
-                AddOption(T("opt_unlisted"), T("opt_unlisted_hint"), opts.GpuAllowUnlisted, on => opts.GpuAllowUnlisted = on);
-            AddOption(T("opt_smoothing"), T("opt_smoothing_hint"), opts.Smoothing, on => opts.Smoothing = on);
-            AddOption(T("opt_startmenu"), T("opt_startmenu_hint"), opts.StartMenu, on => opts.StartMenu = on);
-            AddOption(T("opt_desktop"), T("opt_desktop_hint"), opts.Desktop, on => opts.Desktop = on);
-            AddHint(T("admin_note"));
-            BarBtn(true, T(runMode == "change" ? "btn_apply" : "btn_setup"), true, delegate { Go(runMode, opts, false); });
-            BarBtn(false, T("back"), false, delegate { ShowPage(runMode == "change" ? (Action)MaintenancePage : CheckPage); });
+                AddTick(indent, inner, T("opt_unlisted"), T("opt_unlisted_hint"), opts.GpuAllowUnlisted, on => opts.GpuAllowUnlisted = on);
+            AddTick(cx, cw, T("opt_smoothing"), T("opt_smoothing_hint"), opts.Smoothing, on => opts.Smoothing = on);
+
+            AddTick(cx, cw, T("opt_desktop"), null, opts.Desktop, on => opts.Desktop = on);
+            AddTick(cx, cw, T("opt_startmenu"), null, opts.StartMenu, on => opts.StartMenu = on);
+            y += Theme.S(2);
+
+            AddBottomNote(T("admin_note"));
+            Nav(() => ShowPage(runMode == "change" ? (Action)MaintenancePage : ChoosePage),
+                T(runMode == "change" ? "btn_apply" : "install"), () => Go(runMode, opts, false), T("cancel"));
         }
 
-        // ---------- 5. later: status, change, repair/update, remove ----------
+        // ---------- later: status, change, repair/update, remove ----------
 
         void MaintenancePage()
         {
             var installed = Installer.InstalledVersion;
-            AddTitle(T("maint_title"));
+            bool legacy = !File.Exists(Paths.InstalledExe);
+            bool newer = installed == null || Paths.Version > installed;
+            Header(T("maint_title"), F("maint_detail", installed != null ? Paths.Format(installed) : "?"));
             var b = state.Bridge;
             if (b.Loaded)
             {
@@ -505,45 +609,27 @@ namespace IcueAuraBridge.Setup
             else if (!state.IcueRunning && !state.ServiceRunning) AddRow(Mark.Warn, T("st_loaded"), T("st_icue_off"));
             else AddRow(Mark.Warn, T("st_loaded"), T("st_not_loaded"));
             if (state.ComOther != null) AddRow(Mark.Bad, T("chk_armoury"), T("chk_com_taken"));
+            if (legacy) AddHint(T("maint_legacy"));
 
-            bool legacy = !File.Exists(Paths.InstalledExe);
-            bool newer = installed == null || Paths.Version > installed;
-            ShowIcons(false, true);
-
-            // The line under the status explains whichever button the mouse is on.
-            string info = F("maint_detail", installed != null ? Paths.Format(installed) : "?") + (legacy ? " " + T("maint_legacy") : "");
             y += Theme.S(6);
-            var font = Theme.Font(9.5f, false);
-            var texts = new[] { info, T("change_desc"), T(newer ? "update_desc" : "repair_desc"), T("remove_desc") };
-            var explain = new Para(info) { TextFont = font, Color = Theme.Muted };
-            Controls.Add(explain);
-            explain.SetBounds(Pad, y, Inner, texts.Max(t => Theme.TextHeight(t, font, Inner)) + Theme.S(2));
-            y = explain.Bottom + Theme.S(16);
-            Action<Control, string> explains = (c, text) =>
-            {
-                c.MouseEnter += delegate { explain.Text = text; explain.Color = Theme.Fore; explain.Invalidate(); };
-                c.MouseLeave += delegate { explain.Text = info; explain.Color = Theme.Muted; explain.Invalidate(); };
-            };
+            AddPara(T("maint_ask"), Theme.Font(10, true), Theme.Fore, Theme.S(8));
+            string pick = newer ? "update" : "change";
+            var group = new List<Choice>();
+            AddChoice(group, T("change"), T("change_desc"), pick == "change", () => pick = "change");
+            AddChoice(group, newer ? F("update_to", Paths.VersionText) : T("repair"), T(newer ? "update_desc" : "repair_desc"), pick == "update",
+                      () => pick = newer ? "update" : "repair");
+            AddChoice(group, T("remove"), T("remove_desc"), false, () => pick = "remove");
+            if (!newer && pick == "update") pick = "change";
 
-            int half = (Inner - Theme.S(10)) / 2, bh = Theme.S(44);
-            var change = new Btn(T("change"), false);
-            var act = newer ? new Btn(F("update_to", Paths.VersionText), true) : new Btn(T("repair"), false);
-            Controls.Add(change); Controls.Add(act);
-            change.SetBounds(Pad, y, half, bh);
-            act.SetBounds(Pad + half + Theme.S(10), y, Inner - half - Theme.S(10), bh);
-            change.Click += delegate { opts = Options.Load(); ShowPage(() => CustomizePage("change")); };
-            act.Click += delegate { Go(newer ? "update" : "repair", Options.Load(), false); };
-            explains(change, texts[1]);
-            explains(act, texts[2]);
-            y += bh + Theme.S(8);
-
-            var remove = BarBtn(false, T("remove"), false, delegate { ShowPage(RemovePage); });
-            remove.Danger = true;
-            explains(remove, texts[3]);
-            BarBtn(true, T("open_icue"), !newer, delegate { OpenIcue(); });
-            BarBtn(true, T("close"), false, delegate { Close(); });
-            BarLink(T("report"), () => Online.ReportProblem(""));
+            ShowIcons(false, true);
+            BarLink(T("open_icue"), OpenIcue);
             BarLink(T("open_folder"), () => Installer.OpenAsUser(Paths.DataDir));
+            Nav(null, T("next"), () =>
+            {
+                if (pick == "change") { opts = Options.Load(); ShowPage(() => CustomizePage("change")); }
+                else if (pick == "remove") ShowPage(RemovePage);
+                else Go(pick, Options.Load(), false);
+            }, T("close"));
         }
 
         static string DeviceTitle(string d)
@@ -613,21 +699,28 @@ namespace IcueAuraBridge.Setup
             else Ask.Show(this, T("admin_denied"), "OK", null);
         }
 
-        // ---------- 3. run ----------
+        // ---------- 5. install ----------
 
         void RunSteps(string titleKey, List<Step> steps, Action<Exception> finished)
         {
             working = true;
-            // Every line keeps room for one detail line, so the list doesn't jump. It fills the page down to the
-            // button bar and scrolls to the step that is running.
+            ProgressLine bar = null;
+            // A thin progress bar, below it every step with a check. Each line keeps room for one detail line,
+            // so the list doesn't jump; it scrolls to the step that is running.
             ShowPage(() =>
             {
-                AddTitle(T(titleKey));
+                Header(T(titleKey), T(titleKey + "_sub"));
+                bar = new ProgressLine();
+                Controls.Add(bar);
+                bar.SetBounds(cx, y, cw, Theme.S(4));
+                y = bar.Bottom + Theme.S(16);
                 runList = new RowList();
                 Controls.Add(runList);
-                runList.SetBounds(Pad, y, Inner, BarTop - Theme.S(16) - y);
+                runList.SetBounds(cx, y, cw, ContentBottom - y);
                 foreach (var s in steps) s.Row = runList.Add(Mark.Pending, T(s.Key), " ", false);
                 y = runList.Bottom;
+                Nav(() => { }, T("next"), () => { }, T("cancel"));
+                foreach (var c in barRight.Concat(barLeft)) c.Enabled = false;
             });
             var list = runList;
             Action<Step, Mark, string> set = (st, m, d) => list.Set(st.Row, m, T(st.Key), string.IsNullOrEmpty(d) ? " " : d);
@@ -635,17 +728,19 @@ namespace IcueAuraBridge.Setup
             new Thread(() =>
             {
                 Exception error = null;
-                foreach (var s in steps)
+                for (int i = 0; i < steps.Count; i++)
                 {
-                    var step = s;
-                    ui.Send(_ => set(step, Mark.Busy, ""), null);
+                    var step = steps[i];
+                    float done = (float)i / steps.Count;
+                    ui.Send(_ => { set(step, Mark.Busy, ""); bar.Value = done + 0.3f / steps.Count; }, null);
                     Log.Write("Setup step: " + step.Key);
                     try
                     {
                         string detail = step.Run(sub => ui.Post(_ => set(step, Mark.Busy, sub + " …"), null)) ?? "";
                         bool note = detail.StartsWith("!");
                         if (note) detail = detail.Substring(1);
-                        ui.Send(_ => set(step, note ? Mark.Warn : Mark.Ok, detail), null);
+                        float now = (float)(i + 1) / steps.Count;
+                        ui.Send(_ => { set(step, note ? Mark.Warn : Mark.Ok, detail); bar.Value = now; }, null);
                     }
                     catch (Exception e)
                     {
@@ -663,18 +758,19 @@ namespace IcueAuraBridge.Setup
             }) { IsBackground = true }.Start();
         }
 
-        // The red sentence goes under the step list (which gets shorter), the buttons into the bar.
+        // The red sentence goes under the step list (which gets shorter), "Report a problem" and "Close" into the footer.
         void FailedButtons(string context)
         {
             var p = new Para(T("failed")) { TextFont = Theme.Font(10, true), Color = Theme.Bad };
             Controls.Add(p);
-            p.SetBounds(Pad, 0, Inner, 10);
+            p.SetBounds(cx, 0, cw, 10);
             p.Fit();
             runList.Height = Math.Max(Theme.S(60), runList.Height - p.Height - Theme.S(12));
             p.Top = runList.Bottom + Theme.S(12);
             y = p.Bottom;
-            BarBtn(true, T("report"), true, delegate { Online.ReportProblem(context); });
-            BarBtn(false, T("close"), false, delegate { Close(); });
+            ClearBar();
+            BarBtn(T("report"), true, () => Online.ReportProblem(context));
+            BarBtn(T("close"), false, () => Close(), true);
             FitPage();
             var bad = runList.Items.LastOrDefault(i => i.Mark == Mark.Bad);
             if (bad != null) runList.Reveal(bad);
@@ -755,15 +851,16 @@ namespace IcueAuraBridge.Setup
             });
         }
 
-        // ---------- 4. confirm ----------
+        // ---------- 6. finish ----------
 
         void DonePage(BridgeStatus after, string problem)
         {
+            Side();
             if (problem == null)
             {
                 AddHero(Mark.Ok, T("running"));
                 foreach (string d in after.Devices) AddRow(Mark.Ok, DeviceTitle(d), DeviceDetail(d));
-                y += Theme.S(6);
+                y += Theme.S(8);
                 AddPara(T("done_detail"), Theme.Font(10, false), Theme.Fore, Theme.S(8));
             }
             else
@@ -772,25 +869,29 @@ namespace IcueAuraBridge.Setup
                 AddPara(problem, Theme.Font(10, false), Theme.Warn, Theme.S(8));
             }
             AddHint(T("done_later"));
+            Tick open = null;
+            if (state.IcueExe != null)
+            {
+                y += Theme.S(6);
+                open = AddTick(cx, cw, T("open_icue"), null, true, on => { });
+            }
             reportContext = problem != null ? "Setup check: " + problem : "";
             ShowIcons(true, false);
-            BarBtn(true, T("finish"), true, delegate { Close(); });
-            BarBtn(true, T("open_icue"), false, delegate { OpenIcue(); Close(); });
+            Nav(null, T("finish"), () => { if (open != null && open.On) OpenIcue(); Close(); }, null);
         }
 
         // ---------- remove ----------
 
         void RemovePage()
         {
-            AddTitle(T("remove"));
-            AddPara(T("what_happens"), Theme.Font(10, true), Theme.Fore, Theme.S(4));
-            foreach (string k in new[] { "rm_icue", "rm_register", "rm_files", "rm_icue_start" })
-                AddPara("•  " + T(k), Theme.Font(9.5f, false), Theme.Muted, Theme.S(2));
+            Header(T("remove"), T("remove_sub"));
+            AddPara(T("what_happens"), Theme.Font(10, true), Theme.Fore, Theme.S(5));
+            AddBullets(new[] { "rm_icue", "rm_register", "rm_files", "rm_icue_start" }.Select(T));
             y += Theme.S(14);
-            AddOption(T("delete_settings"), F("delete_settings_hint", Paths.DataDir), deleteData, on => deleteData = on);
-            AddHint(T("admin_note"));
-            BarBtn(true, T("remove"), true, delegate { Go("remove", Options.Load(), deleteData); }).Danger = true;
-            BarBtn(false, mode == "remove" ? T("close") : T("back"), false, delegate { if (mode == "remove") Close(); else ShowPage(MaintenancePage); });
+            AddTick(cx, cw, T("delete_settings"), F("delete_settings_hint", Paths.DataDir), deleteData, on => deleteData = on);
+            AddBottomNote(T("admin_note"));
+            Nav(mode == "remove" ? null : (Action)(() => ShowPage(MaintenancePage)), T("remove"),
+                () => Go("remove", Options.Load(), deleteData), T("cancel"));
         }
 
         void RunRemove(bool wipe)
@@ -821,11 +922,12 @@ namespace IcueAuraBridge.Setup
                 Log.Write("Setup (remove) finished" + (wipe ? ", settings deleted." : ", settings kept."));
                 ShowPage(() =>
                 {
+                    Side();
                     AddHero(Mark.Ok, T("removed"));
-                    AddPara(T("removed_detail"), Theme.Font(10, false), Theme.Fore, Theme.S(6));
-                    if (!wipe) AddPara(F("removed_kept", Paths.DataDir), Theme.Font(9, false), Theme.Muted, Theme.S(6));
-                    if (!complete) AddPara(T("reboot_note"), Theme.Font(9, false), Theme.Warn, Theme.S(6));
-                    BarBtn(true, T("close"), true, delegate { Close(); });
+                    AddPara(T("removed_detail"), Theme.Font(10, false), Theme.Fore, Theme.S(8));
+                    if (!wipe) AddPara(F("removed_kept", Paths.DataDir), Theme.Font(9, false), Theme.Muted, Theme.S(8));
+                    if (!complete) AddPara(T("reboot_note"), Theme.Font(9, false), Theme.Warn, Theme.S(8));
+                    Nav(null, T("finish"), () => Close(), null);
                 });
             });
         }

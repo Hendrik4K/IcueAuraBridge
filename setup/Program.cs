@@ -11,6 +11,7 @@ namespace IcueAuraBridge.Setup
     //   --uninstall     remove page (Apps "Uninstall")
     //   --run <job>     elevated copy: install, repair, change, update or remove straight away
     //   --lang de|en    language for this start
+    //   --theme dark|light  instead of the Windows setting (for screenshots)
     static class Program
     {
         [STAThread]
@@ -29,14 +30,14 @@ namespace IcueAuraBridge.Setup
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => Crash(e.Exception, true);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Crash(e.ExceptionObject as Exception, false);
-            Theme.Init();
+            Theme.Init(value("--theme"));   // dark|light, otherwise like Windows
 
             string job = value("--run");
             if (job != null && !new[] { "install", "repair", "change", "update", "remove" }.Contains(job)) job = null;
             if (job != null && !Paths.IsAdmin) job = null;   // never do the work without rights; show the normal page instead
             L.Init(value("--lang") ?? Prefs.Lang);
 
-            // --page check|customize|maintenance|remove opens one page directly (for looking at it; changes still need a click).
+            // --page welcome|check|choose|customize|maintenance|remove|done|run opens one page directly (for looking at it; changes still need a click).
             string mode = has("--uninstall") ? "remove" : value("--page");
             Application.Run(new SetupWindow(mode, job, job != null ? Options.FromArgs(args) : null, value("--wipe") == "1"));
 
