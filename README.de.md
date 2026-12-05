@@ -1,4 +1,6 @@
-# IcueAuraBridge – ASUS Aura RGB in Corsair iCUE, ohne Armoury Crate <a href="README.md"><img align="right" src="docs/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.de.md"><img align="right" src="docs/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/sprache.svg" height="22" alt="Sprache" title="Sprache wählen">
+<p align="right"><a href="README.de.md"><img src="docs/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a>&nbsp;<a href="README.md"><img src="docs/flag-gb.svg" height="22" alt="English" title="English"></a></p>
+
+# IcueAuraBridge – ASUS Aura RGB in Corsair iCUE, ohne Armoury Crate
 
 **Integriere ASUS-Mainboards und -Grafikkarten in iCUE, ohne Armoury Crate. So easy.**
 
