@@ -69,6 +69,8 @@ namespace IcueAuraBridge
 
         [DllImport("winmm.dll")]
         static extern uint timeBeginPeriod(uint ms);
+        [DllImport("winmm.dll")]
+        static extern uint timeEndPeriod(uint ms);
 
         public static List<BridgeDevice> GetDevices()
         {
@@ -163,12 +165,8 @@ namespace IcueAuraBridge
             int statsInterval = StatsFirstSeconds;
             bool smoothing = Config.Smoothing;
             Log.Write("Smoothing " + (smoothing ? "on" : "off"));
-            if (smoothing)
-            {
-                // Default Windows timer ticks are 15.6 ms; ask for 1 ms so fade steps are even.
-                try { timeBeginPeriod(1); } catch { }
-            }
             bool fading = false;
+            bool fineTimer = false;   // 1 ms Windows timer, only while a fade runs
             while (true)
             {
                 wake.WaitOne(fading ? FadeStepMs : 1000);
@@ -247,6 +245,14 @@ namespace IcueAuraBridge
                     }
                 }
 
+                // Default Windows timer ticks are 15.6 ms; ask for 1 ms only while fading so the steps are even.
+                // With static colours iCUE's process goes back to the coarse timer and wakes less often.
+                if (fading != fineTimer)
+                {
+                    try { if (fading) timeBeginPeriod(1); else timeEndPeriod(1); } catch { }
+                    fineTimer = fading;
+                }
+
                 Trace.Poll();
                 double elapsed = (DateTime.UtcNow - statsStart).TotalSeconds;
                 if (elapsed >= statsInterval)
@@ -301,6 +307,7 @@ namespace IcueAuraBridge
     {
         public uint[] Target;
         double[] from;   // R, G, B per LED at the start of the fade
+        double[] to;     // the same for Target, worked out once per frame instead of on every fade step
         long start;
         double ms;
 
@@ -308,6 +315,7 @@ namespace IcueAuraBridge
         {
             from = Target != null && Target.Length == target.Length ? Mix(now) : Channels(target);
             Target = target;
+            to = Channels(target);
             start = now;
             ms = durationMs;
         }
@@ -335,7 +343,6 @@ namespace IcueAuraBridge
         double[] Mix(long now)
         {
             double t = Progress(now);
-            double[] to = Channels(Target);
             var c = new double[to.Length];
             for (int i = 0; i < c.Length; i++)
                 c[i] = from[i] + (to[i] - from[i]) * t;
