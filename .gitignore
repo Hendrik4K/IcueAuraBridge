@@ -1,0 +1,8 @@
+bin/
+dist/
+*.log
+__pycache__/
+.venv/
+obj/
+demo/shots/cap-*/
+demo/shots/frames-*/
